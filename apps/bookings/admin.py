@@ -2,12 +2,12 @@
 
 from django.contrib import admin
 from .models import  Booking
-from apps.base.admin import SuperuserDeleteAdminMixin
+from apps.base.admin import SoftDeleteAdminMixin
 
 # Register your models here.
 
 @admin.register(Booking)
-class BookingAdmin(SuperuserDeleteAdminMixin, admin.ModelAdmin):
+class BookingAdmin(SoftDeleteAdminMixin):
     """Показывает даты, стоимость и статус бронирования в админке."""
 
     list_display = ('id', 'user', 'listing', 'start_date', 'end_date',

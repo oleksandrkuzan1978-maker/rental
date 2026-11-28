@@ -6,11 +6,10 @@ from django.shortcuts import redirect
 
 from .models import  Listing, ListingFile, City
 from .utils.services import save_listing_file
-from apps.base.admin import SuperuserDeleteAdminMixin
-
+from apps.base.admin import SoftDeleteAdminMixin
 # Register your models here.
 @admin.register(Listing)
-class ListingAdmin(SuperuserDeleteAdminMixin, admin.ModelAdmin):
+class ListingAdmin(SoftDeleteAdminMixin):
     """Настройки просмотра и редактирования объявлений в админке."""
 
     list_display = ('id', 'title', "description", "user", 'price_per_night'
@@ -25,7 +24,7 @@ class ListingAdmin(SuperuserDeleteAdminMixin, admin.ModelAdmin):
 
 
 @admin.register(ListingFile)
-class ListingFileAdmin(SuperuserDeleteAdminMixin, admin.ModelAdmin):
+class ListingFileAdmin(SoftDeleteAdminMixin):
     """Управление вложениями с проверкой лимита файлов объявления."""
 
     list_display = ("id", "title", "listing", "file")

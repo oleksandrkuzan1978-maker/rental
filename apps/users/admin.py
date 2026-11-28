@@ -4,7 +4,7 @@ from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import BaseUserCreationForm, UserChangeForm
 
 from .models import User
-from apps.base.admin import SuperuserDeleteAdminMixin
+from apps.base.admin import SoftDeleteAdminMixin
 
 
 class UserAddForm(BaseUserCreationForm):
@@ -28,7 +28,7 @@ class UserEditForm(UserChangeForm):
 
 # Register your models here.
 @admin.register(User)
-class UserAdmin(SuperuserDeleteAdminMixin, BaseUserAdmin):
+class UserAdmin(SoftDeleteAdminMixin, BaseUserAdmin):
     """Админка аккаунтов с входом по email и формами смены пароля."""
 
     add_form = UserAddForm
