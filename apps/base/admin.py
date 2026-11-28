@@ -3,6 +3,9 @@ from django.contrib import admin, messages
 from django.core.exceptions import ValidationError, PermissionDenied
 
 from .services.access import require_superuser
+from .managers import DeleteQuerySet
+from .models import ProtectedDeleteModel
+
 
 class SuperuserDeleteAdminMixin(admin.ModelAdmin):
     """Разрешить физическое удаление только суперпользователю."""
@@ -14,11 +17,11 @@ class SuperuserDeleteAdminMixin(admin.ModelAdmin):
                 and request.user.is_superuser
         )
 
-    def delete_model(self, request, obj):
+    def delete_model(self, request, obj: ProtectedDeleteModel):
         """Физически удалить один объект."""
         obj.full_delete(actor=request.user)
 
-    def delete_queryset(self, request, queryset):
+    def delete_queryset(self, request, queryset: DeleteQuerySet):
         """Физически удалить выбранные объекты."""
         queryset.full_delete(actor=request.user)
 
