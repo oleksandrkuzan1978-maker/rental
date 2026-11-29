@@ -143,6 +143,13 @@ def complete_booking(*, booking_id, user=None):
             _("Only the listing owner can complete this booking.")
         )
 
+    if booking.deleted_at is not None:
+        if user is not None:
+            raise ValidationError(
+                _("A deleted booking cannot be completed.")
+            )
+        return booking
+
     # Повторное завершение не меняет дату принятого решения.
     if booking.status == Status.COMPLETED:
         return booking
