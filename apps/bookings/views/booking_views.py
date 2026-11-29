@@ -1,26 +1,18 @@
-"""API создания, просмотра и рассмотрения заявок на бронирование."""
+"""Создание, просмотр, редактирование и рассмотрение бронирований."""
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Q
 from django.http import Http404
-
-from rest_framework.serializers import as_serializer_error
 from rest_framework import serializers
 from rest_framework.generics import (
-    CreateAPIView,
-    GenericAPIView,
-    RetrieveAPIView, UpdateAPIView, ListAPIView,
+    CreateAPIView, GenericAPIView, ListAPIView, RetrieveAPIView, UpdateAPIView,
 )
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .models import Booking
-from .serializers import (
-    BookingDecisionSerializer,
-    BookingSerializer,
-    BookingUpdateSerializer,
-)
-from .services import cancel_booking, complete_booking, decide_booking
-from apps.listings.models import Listing
+from ..models import Booking
+from ..serializers import BookingDecisionSerializer, BookingSerializer, BookingUpdateSerializer
+from ..services import decide_booking
 
 
 class BookingCreateView(CreateAPIView):
@@ -118,61 +110,13 @@ class IncomingBookingListView(MyBookingListView):
         return Booking.objects.filter(listing__user=self.request.user).select_related("user")
 
 
-class BookingCancelView(GenericAPIView):
-    """Отменить собственное бронирование через сервис."""
-
-    serializer_class = BookingSerializer
-    filter_backends = []
+class MyDeletedBookingListView(MyBookingListView):
+    """Вернуть собственные мягко удалённые бронирования."""
+    ordering = ("-deleted_at", "pk")
 
     def get_queryset(self):
-        """Разрешить доступ только к собственным неудалённым броням."""
-        return Booking.objects.filter(user=self.request.user)
-
-    def post(self, request, *args, **kwargs):
-        """Отменить бронь и вернуть её фактическое состояние."""
-        booking = self.get_object()
-
-        try:
-            booking = cancel_booking(
-                user=request.user,
-                booking_id=booking.pk,
-            )
-        except (Booking.DoesNotExist, Listing.DoesNotExist) as error:
-            raise Http404("Booking or listing not found.") from error
-        except DjangoValidationError as error:
-            raise serializers.ValidationError(
-                as_serializer_error(error)
-            ) from error
-
-        return Response(self.get_serializer(booking).data)
+        """Выбрать удалённые бронирования текущего арендатора."""
+        return Booking.deleted_objects.filter(user=self.request.user).select_related("user")
 
 
-class BookingCompleteView(GenericAPIView):
-    """Завершить бронирование от имени владельца объявления."""
 
-    serializer_class = BookingSerializer
-    filter_backends = []
-
-    def get_queryset(self):
-        """Разрешить доступ к неудалённым броням собственных объявлений."""
-        return Booking.objects.filter(
-            listing__user=self.request.user,
-        )
-
-    def post(self, request, *args, **kwargs):
-        """Завершить бронь и вернуть её фактическое состояние."""
-        booking = self.get_object()
-
-        try:
-            booking = complete_booking(
-                booking_id=booking.pk,
-                user=request.user,
-            )
-        except (Booking.DoesNotExist, Listing.DoesNotExist) as error:
-            raise Http404("Booking or listing not found.") from error
-        except DjangoValidationError as error:
-            raise serializers.ValidationError(
-                as_serializer_error(error)
-            ) from error
-
-        return Response(self.get_serializer(booking).data)
