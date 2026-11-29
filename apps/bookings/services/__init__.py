@@ -3,6 +3,7 @@
 from .state import lock_booking
 from .creation import create_booking
 from .updating import update_booking
+from .cancellation import cancel_booking
 
 from .decisions import (
     confirm_booking,
@@ -19,4 +20,5 @@ __all__ = [
     "expire_booking",
     "lock_booking",
     "complete_booking",
+    "cancel_booking",
 ]

@@ -7,7 +7,7 @@ from rest_framework import serializers
 from rest_framework.generics import (
     CreateAPIView,
     GenericAPIView,
-    RetrieveAPIView, UpdateAPIView,
+    RetrieveAPIView, UpdateAPIView, ListAPIView,
 )
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -94,6 +94,26 @@ class BookingUpdateView(UpdateAPIView):
 
     def get_queryset(self):
         return Booking.objects.all().filter(user=self.request.user)
+
+
+class MyBookingListView(ListAPIView):
+    """Вернуть собственные неудалённые бронирования арендатора."""
+    serializer_class = BookingSerializer
+    filterset_fields = ("status",)
+    ordering_fields = ("created_at", "start_date", "end_date")
+    ordering = ("-created_at", "pk")
+
+    def get_queryset(self):
+        """Выбрать бронирования текущего пользователя."""
+        return Booking.objects.filter(user=self.request.user).select_related("user")
+
+
+class IncomingBookingListView(MyBookingListView):
+    """Вернуть неудалённые заявки на объявления текущего владельца."""
+    def get_queryset(self):
+        """Выбрать бронирования собственных объявлений."""
+        return Booking.objects.filter(listing__user=self.request.user).select_related("user")
+
 
 
 
