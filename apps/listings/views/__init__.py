@@ -1,6 +1,20 @@
 """Представления объявлений и справочников местоположения."""
 
-from .listings_views import ListingDetailView, ListingListView
+from .del_rest_listing_views import (
+    MyDeletedListingListView,
+    ListingDeleteView,
+    ListingRestoreView,
+)
+
+from .file_views import (
+    ListingFileCreateView,
+    ListingFileDeleteView,
+    ListingFileRestoreView,
+    MyDeletedListingFileListView,
+)
+
+from .listings_views import (ListingDetailView,
+                             ListingListView)
 from .locations_views import (
     CityDistrictListView,
     CityListView,
@@ -10,6 +24,7 @@ from .owner_views import (
     ListingCreateView,
     ListingUpdateView,
     MyListingListView,
+
 )
 
 __all__ = [
@@ -21,4 +36,12 @@ __all__ = [
     "ListingCreateView",
     "ListingUpdateView",
     "MyListingListView",
+    "MyDeletedListingListView",
+    "ListingDeleteView",
+    "ListingRestoreView",
+    "ListingFileCreateView",
+    "ListingFileDeleteView",
+    "ListingFileRestoreView",
+    "MyDeletedListingFileListView",
+
 ]

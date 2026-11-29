@@ -7,17 +7,7 @@ from rest_framework import serializers
 from ..models import Listing, ListingFile
 from apps.base.serializers import ContactModelSerializer
 from apps.base.services.access import lock_active_user
-
-
-class ListingFileSerializer(serializers.ModelSerializer):
-    """Сериализатор файлов, прикреплённых к объявлению."""
-
-    class Meta:
-        """Модель и поля файла в API."""
-
-        model = ListingFile
-        fields = ['id', 'file']
-
+from .file_serializers import ListingFileSerializer
 
 class ListingListSerializer(serializers.ModelSerializer):
     """Краткая карточка опубликованного объявления."""
@@ -124,3 +114,10 @@ class ListingSerializer(ContactModelSerializer):
             }) from error
 
         return listing_obj
+
+
+class DeletedListingListSerializer(ListingListSerializer):
+    """Карточка удалённого объявления без вложений."""
+    class Meta(ListingListSerializer.Meta):
+        fields = tuple(field for field in ListingListSerializer.Meta.fields if field !="files")
+        read_only_fields = fields

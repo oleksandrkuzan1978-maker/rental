@@ -1,6 +1,6 @@
 """Создание, редактирование и просмотр собственных объявлений."""
-
 from django.db.models import Prefetch
+
 from rest_framework.generics import (
     CreateAPIView,
     ListAPIView,
@@ -10,7 +10,10 @@ from rest_framework.permissions import IsAuthenticated
 
 from ..filters import ListingFilter
 from ..models import Listing, ListingFile
-from ..serializers import ListingListSerializer, ListingSerializer
+from ..serializers import (
+    ListingListSerializer,
+    ListingSerializer,
+)
 
 
 class ListingCreateView(CreateAPIView):

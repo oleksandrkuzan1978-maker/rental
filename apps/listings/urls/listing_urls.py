@@ -1,12 +1,12 @@
-"""Маршруты объявлений и справочников местоположения."""
+"""URL patterns for listing urls."""
 
 from django.urls import path
 
-from .views import (
+from ..views import (
     CityDistrictListView,
     CityListView,
-    ListingDetailView,
     ListingCreateView,
+    ListingDetailView,
     ListingListView,
     ListingUpdateView,
     MyListingListView,
