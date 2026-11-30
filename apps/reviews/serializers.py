@@ -1,3 +1,4 @@
+from django.http import Http404
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from apps.bookings.models import Booking
@@ -5,12 +6,18 @@ from apps.reviews.models import Review
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework.serializers import as_serializer_error
 
-from .services import create_review
+from .services import create_review, update_review
 
-class ReviewListSerializer(serializers.ModelSerializer):
-    """Заготовка сериализатора для списка отзывов."""
 
-    pass
+class ReviewSerializer(serializers.ModelSerializer):
+    """Публичный отзыв без контактных данных и сведений о бронировании."""
+    author_name = serializers.CharField(source="booking.user.name", read_only=True)
+
+    class Meta:
+        """Поля публичного представления отзыва."""
+        model = Review
+        fields = ("id", "author_name", "rating", "comment", "created_at")
+        read_only_fields = fields
 
 
 class ReviewCreateSerializer(serializers.ModelSerializer):
@@ -47,48 +54,23 @@ class ReviewCreateSerializer(serializers.ModelSerializer):
 
 
 class ReviewUpdateSerializer(serializers.ModelSerializer):
-
-    """Принять новую оценку и текст существующего отзыва."""
+    """Изменить оценку и комментарий через сервис отзывов."""
 
     class Meta:
         """Разрешить обновление оценки и текста отзыва."""
 
         model = Review
         fields = ['rating', 'comment']
-    # Если переопределить метод get_queryset во вьюшке как показано ниже или создать пермишн, то этот валидейт можно убрать
-    # def validate(self, attrs):
-    #     user = self.context['request'].user
-    #
-    #     if self.instance.booking.user_id != user.id:
-    #         raise serializers.ValidationError(
-    #             _('You can only edit your own reviews.')
-    #         )
-    #
-    #     return attrs
 
-
-# class ReviewViewSet(ModelViewSet):
-#
-#     queryset = Review.objects.select_related(
-#         'booking', 'booking__user'
-#     ).all()
-#
-#     def get_queryset(self):
-#         if self.action in ['update', 'partial_update', 'destroy']:
-#             return Review.objects.filter(
-#                 booking__user=self.request.user
-#             ).select_related('booking')
-#
-#         return super().get_queryset()
-#
-#     def get_serializer_class(self):
-#         if self.action == 'create':
-#             return ReviewCreateSerializer
-#
-#         if self.action in ['update', 'partial_update']:
-#             return ReviewUpdateSerializer
-#
-#         return ReviewListSerializer
-
-
+    def update(self, instance, validated_data):
+        """Сохранить изменения, оставив не переданные поля прежними."""
+        try:
+            return update_review(user=self.context["request"].user,
+                                 review_id=instance.pk,
+                                 rating=validated_data.get("rating", instance.rating),
+                                 comment=validated_data.get("comment", instance.comment),)
+        except (Review.DoesNotExist, Booking.DoesNotExist) as error:
+            raise Http404("Review or booking not found.") from error
+        except DjangoValidationError as error:
+            raise serializers.ValidationError(as_serializer_error(error)) from error
 

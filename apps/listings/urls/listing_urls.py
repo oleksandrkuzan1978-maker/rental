@@ -2,6 +2,8 @@
 
 from django.urls import path
 
+from apps.reviews.views import ListingReviewListView
+
 from ..views import (
     CityDistrictListView,
     CityListView,
@@ -22,4 +24,5 @@ urlpatterns = [
     path("cities/<int:city_id>/districts/", CityDistrictListView.as_view(), name="city_district_list",),
     path("<uuid:pk>/", ListingUpdateView.as_view(), name="listing_update",),
     path("<uuid:pk>/details/", ListingDetailView.as_view(), name="listing_detail",),
+    path("<uuid:listing_id>/reviews/", ListingReviewListView.as_view(), name="listing_review_list",),
 ]
