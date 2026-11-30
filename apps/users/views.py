@@ -8,7 +8,6 @@ from apps.users.serializers import ProfileUserSerializer, ChangeEmailSerializer
 class CurrentUserView(RetrieveUpdateAPIView):
     """Получение профиля текущего пользователя."""
     serializer_class = ProfileUserSerializer
-    permission_classes = [IsAuthenticated]
     http_method_names = ["get", "patch", "head", "options"]
 
     def get_object(self):
@@ -18,7 +17,6 @@ class ChangeEmailView(GenericAPIView):
     """Смена email авторизованного пользователя."""
 
     serializer_class = ChangeEmailSerializer
-    permission_classes = [IsAuthenticated]
 
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(instance=request.user, data=request.data)

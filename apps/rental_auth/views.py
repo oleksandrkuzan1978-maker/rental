@@ -32,8 +32,6 @@ class RefreshView(AuthThrottleMixin, TokenRefreshView):
 class LogoutAllView(APIView):
     """Представление для отзыва refresh-токенов текущего пользователя."""
 
-    permission_classes = [IsAuthenticated]
-
     def post(self, request, *args, **kwargs):
         """Отозвать refresh-токены пользователя и вернуть HTTP 204."""
         blacklist_all_tokens(request.user)
@@ -66,8 +64,6 @@ class RegisterView(AuthThrottleMixin, generics.CreateAPIView):
 
 class ChangePasswordView(APIView):
     """Представление для смены пароля текущего пользователя."""
-
-    permission_classes = [IsAuthenticated]
 
     def post(self, request, *args, **kwargs):
         """Сменить пароль, отозвать старые refresh-токены и выдать новую пару JWT."""
