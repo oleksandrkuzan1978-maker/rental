@@ -41,6 +41,13 @@ def _mark_deleted(obj, *, now, actor):
             restore_requires_superuser=actor.is_superuser,
             updated_at=now,
         )
+    Review.objects.filter(
+        booking__listing_id=obj.pk,
+    ).update(
+        deleted_at=now,
+        restore_requires_superuser=actor.is_superuser,
+        updated_at=now,
+    )
 
 
 def _cancel_booking(booking, *, reason, now):
@@ -108,15 +115,6 @@ def _delete_account(user, *, now, actor):
         # Чужие заявки сохраняем в истории их арендаторов.
         if booking.user_id == user.pk:
             _mark_deleted(booking, now=now, actor=actor)
-
-    reviews = (
-        Review.all_objects.select_for_update()
-        .filter(booking__user_id=user.pk)
-        .order_by("pk")
-    )
-
-    for review in reviews:
-        _mark_deleted(review, now=now, actor=actor)
 
     for listing in listings:
         if listing.user_id == user.pk:
