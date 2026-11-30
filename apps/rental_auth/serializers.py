@@ -77,7 +77,7 @@ class UserSerializer(serializers.ModelSerializer):
 
         model = User
         fields = ['id', 'name', 'email', 'phone', 'created_at', 'updated_at']
-        read_only_fields = ('id',) #'name', 'email'
+        read_only_fields = fields
 
 
 class ChangePasswordSerializer(serializers.Serializer):

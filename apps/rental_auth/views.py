@@ -1,5 +1,5 @@
 from rest_framework import generics, status
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
@@ -21,7 +21,6 @@ class AuthThrottleMixin:
 
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "auth"
-
 
 class RefreshView(AuthThrottleMixin, TokenRefreshView):
     """Обновление JWT с проверкой доступности аккаунта."""
