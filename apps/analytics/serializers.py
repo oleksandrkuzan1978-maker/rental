@@ -1,6 +1,7 @@
 """Сериализаторы поисковой статистики."""
 from rest_framework import serializers
 
+
 class SearchQuerySerializer(serializers.Serializer):
     """Проверить поисковую фразу перед сохранением истории."""
 

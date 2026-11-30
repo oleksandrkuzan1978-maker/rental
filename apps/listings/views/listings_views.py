@@ -1,11 +1,7 @@
 """Публичный поиск и просмотр объявлений."""
-from http.client import responses
-
-from django.db.models import Prefetch
-from django.template.defaulttags import querystring
+from django.db.models import Count, Prefetch, Q
 from rest_framework.generics import ListAPIView, RetrieveAPIView
 from rest_framework.permissions import AllowAny
-from rest_framework.utils.representation import serializer_repr
 
 from ..filters import ListingFilter
 from ..models import Listing, ListingFile
@@ -23,7 +19,7 @@ class ListingListView(ListAPIView):
     filterset_class = ListingFilter
 
     search_fields = ("title", "description")
-    ordering_fields = ("price_per_night", "created_at", "id")
+    ordering_fields = ("price_per_night", "created_at", "id", "views_count", "reviews_count",)
     ordering = ("-created_at", "id")
 
     queryset = (
@@ -56,6 +52,24 @@ class ListingListView(ListAPIView):
                 query=query,)
 
         return response
+
+    def get_queryset(self):
+        """Вычислить показатели популярности только для нужной сортировки."""
+        queryset = super().get_queryset()
+
+        ordering_fields = {
+            field.strip().lstrip("-")
+            for field in self.request.query_params.get("ordering", "").split(",")
+        }
+        if "views_count" in ordering_fields:
+            queryset = queryset.annotate(views_count=Count("views", distinct=True),)
+
+        if "reviews_count" in ordering_fields:
+            queryset = queryset.annotate(
+                reviews_count=Count("bookings__reviews"
+                                    , filter=Q(bookings__reviews__deleted_at__isnull=True)
+                                    , distinct=True),)
+        return queryset
 
 
 class ListingDetailView(RetrieveAPIView):
