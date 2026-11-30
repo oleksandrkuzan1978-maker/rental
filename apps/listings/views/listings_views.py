@@ -2,6 +2,7 @@
 from django.db.models import Count, Prefetch, Q
 from rest_framework.generics import ListAPIView, RetrieveAPIView
 from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
 
 from ..filters import ListingFilter
 from ..models import Listing, ListingFile
@@ -87,11 +88,13 @@ class ListingDetailView(RetrieveAPIView):
         )
         .select_related("user")
     )
+
     def retrieve(self, request, *args, **kwargs):
-        """Вернуть доступное объявление и зарегистрировать просмотр."""
-        response = super().retrieve(request, *args, **kwargs)
+        """Вернуть объявление, исключив просмотр владельца из статистики."""
+        listing = self.get_object()
+        serializer = self.get_serializer(listing)
 
-        if request.method == "GET":
-            ListingView.objects.create(listing_id=self.kwargs["pk"])
+        if request.method == "GET" and listing.user_id != request.user.pk:
+            ListingView.objects.create(listing=listing)
 
-        return response
+        return Response(serializer.data)
