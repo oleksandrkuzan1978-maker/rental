@@ -12,8 +12,7 @@ from apps.base.models import UUIDModel, ProtectedDeleteModel
 class ListingView(UUIDModel, ProtectedDeleteModel):
     """Одно открытие страницы объявления."""
 
-    listing = models.ForeignKey(Listing, on_delete=models.CASCADE
-                                , related_name="views", verbose_name=_('Listing'))
+    listing = models.ForeignKey(Listing, on_delete=models.CASCADE, related_name="views", verbose_name=_('Listing'))
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = DeleteQuerySet.as_manager()

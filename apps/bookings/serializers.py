@@ -6,6 +6,7 @@ from apps.base.serializers import ContactModelSerializer
 from .models import Booking
 from .services import create_booking, update_booking
 from .utils.variables import EDITABLE_BOOKING_FIELDS
+from .utils.choices import Status
 
 
 class BookingSerializer(ContactModelSerializer):
@@ -51,6 +52,32 @@ class BookingSerializer(ContactModelSerializer):
                 else {"non_field_errors": error.messages}
             )
             raise serializers.ValidationError(detail) from error
+
+    def _contacts_are_available(self, booking):
+        """Разрешить выдачу контактов автору либо после подтверждения брони."""
+        request = self.context.get("request")
+
+        if request is None or not request.user.is_authenticated:
+            return False
+
+        return (
+                booking.user_id == request.user.pk
+                or booking.status in (Status.CONFIRMED, Status.COMPLETED)
+        )
+
+    def get_contact_phone(self, obj):
+        """Вернуть телефон только при разрешённом раскрытии контактов."""
+        if not self._contacts_are_available(obj):
+            return ""
+
+        return super().get_contact_phone(obj)
+
+    def get_contact_email(self, obj):
+        """Вернуть email только при разрешённом раскрытии контактов."""
+        if not self._contacts_are_available(obj):
+            return ""
+
+        return super().get_contact_email(obj)
 
 
 class BookingUpdateSerializer(serializers.ModelSerializer):

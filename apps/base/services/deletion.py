@@ -41,13 +41,13 @@ def _mark_deleted(obj, *, now, actor):
             restore_requires_superuser=actor.is_superuser,
             updated_at=now,
         )
-    Review.objects.filter(
-        booking__listing_id=obj.pk,
-    ).update(
-        deleted_at=now,
-        restore_requires_superuser=actor.is_superuser,
-        updated_at=now,
-    )
+        Review.objects.filter(
+            booking__listing_id=obj.pk,
+        ).update(
+            deleted_at=now,
+            restore_requires_superuser=actor.is_superuser,
+            updated_at=now,
+        )
 
 
 def _cancel_booking(booking, *, reason, now):

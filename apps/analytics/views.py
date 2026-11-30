@@ -1,3 +1,4 @@
-from django.shortcuts import render
+from apps.analytics.models import ListingView, SearchHistory
+from apps.analytics.serializers import SearchQuerySerializer
 
-# Create your views here.
+
