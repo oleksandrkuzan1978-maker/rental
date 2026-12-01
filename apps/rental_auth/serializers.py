@@ -18,7 +18,7 @@ def email_exists(email):
 class UserRegisterSerializer(serializers.ModelSerializer):
     """Сериализатор регистрации пользователя по имени, email и паролю."""
 
-    password = serializers.CharField(write_only=True)
+    password = serializers.CharField(write_only=True, trim_whitespace=False,)
     class Meta:
         """Модель и поля формы регистрации."""
 
@@ -83,8 +83,8 @@ class UserSerializer(serializers.ModelSerializer):
 class ChangePasswordSerializer(serializers.Serializer):
     """Сериализатор смены пароля для текущего пользователя."""
 
-    old_password = serializers.CharField(write_only=True)
-    new_password = serializers.CharField(write_only=True)
+    old_password = serializers.CharField(write_only=True, trim_whitespace=False,)
+    new_password = serializers.CharField(write_only=True, trim_whitespace=False,)
 
     def validate_new_password(self, new_password):
         """Проверить новый пароль по правилам Django и вернуть его."""

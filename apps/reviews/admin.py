@@ -19,6 +19,7 @@ class ReviewAdmin(SoftDeleteAdminMixin):
     search_fields = ('booking__user__email', "booking__listing__title", "rating")
     list_filter = ("rating", "booking__status",)
     ordering = ('-rating',)
+    readonly_fields = ("booking", "rating", "comment")
 
     def has_add_permission(self, request):
         """Запретить создание отзывов через административную панель."""
