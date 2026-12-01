@@ -7,6 +7,8 @@ from rest_framework.generics import (
     UpdateAPIView,
 )
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.settings import api_settings
+from rest_framework.throttling import ScopedRateThrottle
 
 from ..filters import ListingFilter
 from ..models import Listing, ListingFile
@@ -21,6 +23,8 @@ class ListingCreateView(CreateAPIView):
 
     serializer_class = ListingSerializer
     permission_classes = [IsAuthenticated]
+    throttle_classes = (*api_settings.DEFAULT_THROTTLE_CLASSES, ScopedRateThrottle,)
+    throttle_scope = "listing_create"
 
     def perform_create(self, serializer):
         """Назначить текущего пользователя владельцем объявления."""

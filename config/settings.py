@@ -82,7 +82,11 @@ REST_FRAMEWORK = {'DEFAULT_FILTER_BACKENDS': ('django_filters.rest_framework.Dja
             'DEFAULT_THROTTLE_RATES': {
                     'anon': '100/m',
                     'user': '100/m',
+
                     'auth': '10/m', # юзер может совершить не более 10 попыток залогинится в минуту
+
+                    'booking_hour': '30/hour',
+                    'listing_create': '5/hour',
                 },
               }
 

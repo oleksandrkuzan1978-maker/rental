@@ -90,7 +90,7 @@ class ListingDetailView(RetrieveAPIView):
     )
 
     def retrieve(self, request, *args, **kwargs):
-        """Вернуть объявление, исключив просмотр владельца из статистики."""
+        """Вернуть объявление, исключив просмотр владельца из статистики и ограничить повторный учёт просмотров."""
         listing = self.get_object()
         serializer = self.get_serializer(listing)
 

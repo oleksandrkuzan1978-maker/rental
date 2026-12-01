@@ -1,14 +1,13 @@
 """Модель бронирования и допустимые статусы заявки."""
 from django.db import models
 from django.utils.translation import gettext_lazy as _
-from django.core.validators import MaxLengthValidator, MinValueValidator, MaxValueValidator
+from django.core.validators import MaxLengthValidator, MinValueValidator
 
 from apps.base.models import TimeStampModel, UUIDModel, SoftDeleteModel
 from django.conf import settings
 
 from apps.listings.models import Listing
 from apps.bookings.utils.choices import Status, DecisionReason
-from apps.bookings.utils.variables import MAX_BOOKING_EDITS
 
 # Create your models here.
 
@@ -54,12 +53,6 @@ class Booking(UUIDModel, TimeStampModel, SoftDeleteModel):
     # review_deadline — до какого момента владелец должен ответить.
     review_deadline = models.DateTimeField(null=True, blank=True
                                            , verbose_name=_("Owner response deadline"))
-    edit_count = models.PositiveSmallIntegerField(
-        default=0,
-        editable=False,
-        validators=[MaxValueValidator(MAX_BOOKING_EDITS)],
-        verbose_name=_("Number of edits"),
-    )
 
 
     class Meta(SoftDeleteModel.Meta):
@@ -78,8 +71,7 @@ class Booking(UUIDModel, TimeStampModel, SoftDeleteModel):
                                      , name="booking_has_adult",)
             , models.CheckConstraint(condition=models.Q(decision_reason__in=["", *DecisionReason.values])
                                      , name="booking_has_decision_reason",)
-            , models.CheckConstraint(condition=models.Q(edit_count__lte=MAX_BOOKING_EDITS)
-                                     , name="booking_edit_count_max",),]
+        ]
         indexes = [
             models.Index(
                 fields=["listing", "status", "start_date"],

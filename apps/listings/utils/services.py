@@ -5,13 +5,21 @@ from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 
 from apps.base.services.access import lock_active_user
+from apps.users.models import User
 from apps.listings.models import Listing, ListingFile
-from .variables import MAX_FILES_PER_LISTING
+from .variables import MAX_FILES_PER_LISTING, MAX_ACCOUNT_STORAGE
 
 
 @transaction.atomic
 def save_listing_file(*, attachment):
     """Сохранить неудалённое вложение с проверкой состояния и лимита."""
+    #блокировка аккаунта владельца
+    owner_id = Listing.all_objects.values_list(
+        "user_id", flat=True,
+    ).get(pk=attachment.listing_id)
+
+    User.all_objects.select_for_update().get(pk=owner_id)
+    #блокировкой объявления
     listing = Listing.all_objects.select_for_update().get(
         pk=attachment.listing_id,
     )
@@ -46,6 +54,13 @@ def save_listing_file(*, attachment):
             _(f"You can attach a maximum of {MAX_FILES_PER_LISTING} files to a single listing."),
             code="listing_file_limit",
         )
+    if not attachment.file._committed: #_committed — внутренний признак Django: False означает, что файл
+        # ещё не сохранён в хранилище. Здесь он нужен, чтобы обычное изменение названия вложения
+        # не считалось новой загрузкой.
+        _check_storage_quota(
+            user_id=owner_id,
+            uploaded_file=attachment.file,
+        )
 
     attachment.full_clean()
     attachment.save()
@@ -73,5 +88,28 @@ def add_listing_file(*, actor, listing_id, title, uploaded_file):
         file=uploaded_file,
     )
     return save_listing_file(attachment=attachment)
+
+
+def _check_storage_quota(*, user_id, uploaded_file):
+    """Проверить объём файлов аккаунта, включая мягко удалённые."""
+    used_size = 0
+
+    attachments = ListingFile.all_objects.filter(
+        listing__user_id=user_id,
+    ).only("file")
+
+    for attachment in attachments.iterator():
+        if not attachment.file.name:
+            continue
+
+        try:
+            used_size += attachment.file.size
+        except FileNotFoundError:
+            continue
+
+    if used_size + uploaded_file.size > MAX_ACCOUNT_STORAGE:
+        raise ValidationError(
+            _("The account storage limit has been reached.")
+        )
 
 

@@ -1,4 +1,5 @@
 """Валидаторы адресных кодов и вложений, а также построение пути загрузки."""
+from PIL import Image, UnidentifiedImageError
 
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator, RegexValidator
@@ -6,7 +7,7 @@ from django.utils.translation import gettext_lazy as _
 from pathlib import Path
 import re
 
-from ..utils.variables import ALLOWED_EXTENSIONS
+from ..utils.variables import (ALLOWED_EXTENSIONS,  MAX_FILE_SIZE, MAX_IMAGE_PIXELS, MAX_IMAGE_SIDE,)
 # Допустимые расширения файлов
 
 validate_file_extension = FileExtensionValidator(
@@ -26,9 +27,8 @@ ags_validator = RegexValidator(
 # Максимальный размер файла — 5 МиБ
 def validate_file_size(file):
     """Вызвать ValidationError для файла размером больше 5 МиБ."""
-    max_size = 5 * 1024 * 1024
 
-    if file.size > max_size:
+    if file.size > MAX_FILE_SIZE:
         raise ValidationError(
             _("File size must not exceed 5 MB.")
         )
@@ -51,3 +51,64 @@ def listing_file_upload_to(instance, filename):
         f"listings/{instance.listing_id}/"
         f"{instance.pk}{extension}"
     )
+
+
+def validate_image_content(file):
+    """Проверить формат, размеры и целостность изображения."""
+    formats = {
+        ".jpg": "JPEG",
+        ".jpeg": "JPEG",
+        ".png": "PNG",
+        ".webp": "WEBP",
+    }
+
+    try:
+        file.open("rb")
+        file.seek(0)
+
+        with Image.open(file) as image:
+            expected_format = formats.get(Path(file.name).suffix.lower())
+
+            if image.format != expected_format:
+                raise ValidationError(
+                    _("The image format does not match its extension.")
+                )
+
+            width, height = image.size
+
+            if (
+                width * height > MAX_IMAGE_PIXELS
+                or max(width, height) > MAX_IMAGE_SIDE
+            ):
+                raise ValidationError(
+                    _("The image dimensions are too large.")
+                )
+
+            if getattr(image, "is_animated", False):
+                raise ValidationError(
+                    _("Animated images are not supported.")
+                )
+
+            image.verify()
+
+        # Повторное открытие нужно после verify().
+        file.open("rb")
+        file.seek(0)
+
+        with Image.open(file) as image:
+            image.load()
+
+    except (
+        UnidentifiedImageError,
+        OSError,
+        SyntaxError,
+        ValueError,
+        Image.DecompressionBombError,
+    ) as error:
+        raise ValidationError(
+            _("Upload a valid, undamaged image.")
+        ) from error
+
+    finally:
+        if not file.closed:
+            file.seek(0)

@@ -5,10 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from ..utils.choices import Status
-from ..utils.variables import (
-    EDITABLE_BOOKING_FIELDS,
-    MAX_BOOKING_EDITS,
-)
+from ..utils.variables import EDITABLE_BOOKING_FIELDS
 from .state import lock_booking
 from .workflow import save_booking_result
 from apps.base.services.access import lock_active_user
@@ -61,14 +58,7 @@ def update_booking(*, user, booking_id, changes):
     if not changed:
         return booking
 
-    if booking.edit_count >= MAX_BOOKING_EDITS:
-        raise ValidationError(
-            _("The booking edit limit has been reached.")
-        )
-
     for field, value in changes.items():
         setattr(booking, field, value)
-
-    booking.edit_count += 1
 
     return save_booking_result(listing, booking)

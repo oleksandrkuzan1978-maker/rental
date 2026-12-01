@@ -12,6 +12,7 @@ from apps.listings.utils.choices import Types, ListingStatus
 from apps.listings.utils.validators import (
     validate_file_extension,
     validate_file_size,
+    validate_image_content,
     state_code_validator,
     listing_file_upload_to,
     ags_validator,
@@ -258,7 +259,7 @@ class ListingFile(UUIDModel, TimeStampModel, SoftDeleteModel):
     title = models.CharField(max_length=120, verbose_name=_("Title of the file"))
     file = models.FileField(max_length=255, upload_to=listing_file_upload_to
                             , validators=[validate_file_size
-            , validate_file_extension]
+            , validate_file_extension, validate_image_content,]
                             , verbose_name=_("File"))
     listing = models.ForeignKey(Listing, on_delete=models.CASCADE
                                 , related_name="files"

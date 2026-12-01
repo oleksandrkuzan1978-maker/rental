@@ -3,6 +3,9 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Q
 from django.http import Http404
+
+from rest_framework.settings import api_settings
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework import serializers
 from rest_framework.generics import (
     CreateAPIView, GenericAPIView, ListAPIView, RetrieveAPIView, UpdateAPIView,
@@ -15,10 +18,17 @@ from ..serializers import BookingDecisionSerializer, BookingSerializer, BookingU
 from ..services import decide_booking
 
 
+BOOKING_WRITE_THROTTLES = (
+    *api_settings.DEFAULT_THROTTLE_CLASSES,
+    ScopedRateThrottle,
+)
+
 class BookingCreateView(CreateAPIView):
     """Создание заявку текущего пользователя на бронирование."""
     serializer_class = BookingSerializer
     permission_classes = (IsAuthenticated,)
+    throttle_classes = BOOKING_WRITE_THROTTLES
+    throttle_scope = "booking_hour"
 
     def perform_create(self, serializer):
         """Назначить арендатором авторизованного пользователя."""
@@ -86,6 +96,8 @@ class BookingDecisionView(GenericAPIView):
 class BookingUpdateView(UpdateAPIView):
     serializer_class = BookingUpdateSerializer
     permission_classes = (IsAuthenticated,)
+    throttle_classes = BOOKING_WRITE_THROTTLES
+    throttle_scope = "booking_hour"
 
     def get_queryset(self):
         return Booking.objects.all().filter(user=self.request.user)

@@ -33,9 +33,8 @@ class BookingSerializer(ContactModelSerializer):
             "contact_phone", "contact_email",
             "requires_owner_approval", "decision_reason",
             "decision_reason_display", "decided_at", "review_deadline",
-            "edit_count"
         ]
-        read_only_fields = ["id", "user", "total_price", "status", "edit_count",
+        read_only_fields = ["id", "user", "total_price", "status",
                             "decision_reason", "decided_at", "review_deadline",] # поля включаются в ответ,
                                                                 # Но переданные клиентом значения
                                                                 # игнорируются при проверке входящих данных.
