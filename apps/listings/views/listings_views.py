@@ -1,5 +1,8 @@
 """Публичный поиск и просмотр объявлений."""
 from django.db.models import Count, Prefetch, Q
+from uuid import uuid4
+from django.core.cache import cache
+
 from rest_framework.generics import ListAPIView, RetrieveAPIView
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -10,6 +13,7 @@ from ..serializers import ListingListSerializer, ListingSerializer
 from ..utils.choices import ListingStatus
 from apps.analytics.models import ListingView, SearchHistory
 from apps.analytics.serializers import SearchQuerySerializer
+from apps.analytics.variables import (LISTING_VIEW_INTERVAL, VISITOR_COOKIE_AGE,)
 
 
 class ListingListView(ListAPIView):
@@ -72,6 +76,34 @@ class ListingListView(ListAPIView):
                                     , distinct=True),)
         return queryset
 
+# get_view_visitor определяет посетителя и при необходимости устанавливает cookie;
+# используется далее в ListingDetailView.retrieve
+def get_view_visitor(request, response):
+    """Вернуть идентификатор аккаунта или анонимного браузера."""
+    if request.user.is_authenticated:
+        return f"user:{request.user.pk}"
+
+    browser_id = request.get_signed_cookie(
+        "visitor_id",
+        default=None,
+        salt="listing-views",
+        max_age=VISITOR_COOKIE_AGE,
+    )
+
+    if browser_id is None:
+        browser_id = uuid4().hex
+        response.set_signed_cookie(
+            "visitor_id",
+            browser_id,
+            salt="listing-views",
+            max_age=VISITOR_COOKIE_AGE,
+            httponly=True,
+            secure=request.is_secure(),
+            samesite="Lax",
+        )
+
+    return f"browser:{browser_id}"
+
 
 class ListingDetailView(RetrieveAPIView):
     """Вернуть подробную информацию о публичном объявлении."""
@@ -90,11 +122,15 @@ class ListingDetailView(RetrieveAPIView):
     )
 
     def retrieve(self, request, *args, **kwargs):
-        """Вернуть объявление, исключив просмотр владельца из статистики и ограничить повторный учёт просмотров."""
+        """Показать объявление и учесть не повторный просмотр."""
         listing = self.get_object()
-        serializer = self.get_serializer(listing)
+        response = Response(self.get_serializer(listing).data)
 
         if request.method == "GET" and listing.user_id != request.user.pk:
-            ListingView.objects.create(listing=listing)
+            visitor = get_view_visitor(request, response)
+            key = f"listing-view:{listing.pk}:{visitor}"
 
-        return Response(serializer.data)
+            if cache.add(key, True, timeout=LISTING_VIEW_INTERVAL):
+                ListingView.objects.create(listing=listing)
+
+        return response
