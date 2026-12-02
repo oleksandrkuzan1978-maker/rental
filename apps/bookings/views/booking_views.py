@@ -1,17 +1,16 @@
 """Создание, просмотр, редактирование и рассмотрение бронирований."""
 
-from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Q
-from django.http import Http404
 
 from rest_framework.settings import api_settings
 from rest_framework.throttling import ScopedRateThrottle
-from rest_framework import serializers
 from rest_framework.generics import (
     CreateAPIView, GenericAPIView, ListAPIView, RetrieveAPIView, UpdateAPIView,
 )
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+
+from apps.base.views import ServiceOperationMixin
 
 from ..models import Booking
 from ..serializers import BookingDecisionSerializer, BookingSerializer, BookingUpdateSerializer
@@ -50,8 +49,11 @@ class BookingDetailView(RetrieveAPIView):
                            & ~Q(status=Status.DRAFT))))
 
 
-class BookingDecisionView(GenericAPIView):
+class BookingDecisionView(ServiceOperationMixin, GenericAPIView):
     """Принять решение владельца по ожидающей заявке."""
+    not_found_exceptions = (Booking.DoesNotExist,)
+    not_found_message = "Not found."
+
     serializer_class = BookingDecisionSerializer
     permission_classes = (IsAuthenticated,)
 
@@ -69,23 +71,7 @@ class BookingDecisionView(GenericAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        try:
-            booking = decide_booking(
-                user=request.user,
-                booking_id=booking.pk,
-                approve=serializer.validated_data["approve"],
-            )
-        except Booking.DoesNotExist:
-            # Заявка могла исчезнуть между чтением и вызовом сервиса.
-            raise Http404 from None
-        except DjangoValidationError as error:
-            # Превращаем ошибку сервиса в ответ HTTP 400.
-            detail = (
-                error.message_dict
-                if hasattr(error, "message_dict")
-                else {"non_field_errors": error.messages}
-            )
-            raise serializers.ValidationError(detail) from error
+        booking = self.run_operation(decide_booking, user=request.user, booking_id=booking.pk, approve=serializer.validated_data['approve'])
 
         # Возвращаем фактический результат принятия решения.
         return Response(

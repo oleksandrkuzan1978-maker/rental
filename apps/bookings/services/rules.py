@@ -26,6 +26,14 @@ def rejection_reason(listing, booking):
     if not listing_is_available(listing):
         return DecisionReason.LISTING_UNAVAILABLE
 
+    return stay_rejection_reason(listing, booking)
+
+
+def stay_rejection_reason(listing, booking):
+    """Проверить условия проживания у уже проверенного доступного объявления.
+
+    Вызывать внутри транзакции после блокировки объявления.
+    """
     if booking.guests_count > listing.max_guests:
         return DecisionReason.CAPACITY_EXCEEDED
 

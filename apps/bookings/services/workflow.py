@@ -6,7 +6,7 @@ from django.utils import timezone
 from ..utils.choices import DecisionReason, Status
 from ..utils.variables import OWNER_REVIEW_TIMEOUT
 from .dates import validate_dates
-from .rules import listing_is_available, rejection_reason
+from .rules import listing_is_available, stay_rejection_reason
 from .state import reject_overlapping_requests
 
 def save_inactive_booking(booking):
@@ -43,7 +43,7 @@ def save_booking_result(listing, booking, *, keep_confirmed=False):
 
     booking.full_clean()
 
-    reason = rejection_reason(listing, booking)
+    reason = stay_rejection_reason(listing, booking)
 
     if keep_confirmed and reason:
         raise ValidationError({"non_field_errors": DecisionReason(reason).label,})

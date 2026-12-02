@@ -1,21 +1,22 @@
 """Мягкое удаление и восстановление отзывов."""
 
-from django.core.exceptions import ValidationError as DjangoValidationError
-from django.http import Http404
 
-from rest_framework import serializers
 from rest_framework.generics import DestroyAPIView, GenericAPIView, ListAPIView
 from rest_framework.response import Response
-from rest_framework.serializers import as_serializer_error
 
 from apps.bookings.models import Booking
+
+from apps.base.views import ServiceOperationMixin
 
 from ..models import Review
 from ..serializers import ReviewSerializer
 
 
-class ReviewDeleteView(DestroyAPIView):
+class ReviewDeleteView(ServiceOperationMixin, DestroyAPIView):
     """Мягко удалить собственный отзыв."""
+    not_found_exceptions = (Review.DoesNotExist, Booking.DoesNotExist)
+    not_found_message = "Review or booking not found."
+
     serializer_class = ReviewSerializer
     filter_backends = []
 
@@ -25,18 +26,14 @@ class ReviewDeleteView(DestroyAPIView):
 
     def perform_destroy(self, instance):
         """Удалить отзыв через существующий сервис."""
-        try:
-            instance.soft_delete(actor=self.request.user)
-        except (Review.DoesNotExist, Booking.DoesNotExist) as error:
-            raise Http404("Review or booking not found.") from error
-        except DjangoValidationError as error:
-            raise serializers.ValidationError(
-                as_serializer_error(error)
-            ) from error
+        self.run_operation(instance.soft_delete, actor=self.request.user)
 
 
-class ReviewRestoreView(GenericAPIView):
+class ReviewRestoreView(ServiceOperationMixin, GenericAPIView):
     """Восстановить собственный мягко удалённый отзыв."""
+    not_found_exceptions = (Review.DoesNotExist, Booking.DoesNotExist)
+    not_found_message = "Review or booking not found."
+
 
     serializer_class = ReviewSerializer
     filter_backends = []
@@ -51,14 +48,7 @@ class ReviewRestoreView(GenericAPIView):
         """Восстановить отзыв и вернуть его данные."""
         review = self.get_object()
 
-        try:
-            review = review.restore(actor=request.user)
-        except (Review.DoesNotExist, Booking.DoesNotExist) as error:
-            raise Http404("Review or booking not found.") from error
-        except DjangoValidationError as error:
-            raise serializers.ValidationError(
-                as_serializer_error(error)
-            ) from error
+        review = self.run_operation(review.restore, actor=request.user)
 
         return Response(self.get_serializer(review).data)
 
