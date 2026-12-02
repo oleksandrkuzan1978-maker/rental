@@ -170,6 +170,7 @@ def restore_object(*, obj, actor, warnings=None):
             return current
 
         if current.status not in (
+            Status.DRAFT,
             Status.REJECTED,
             Status.CANCELLED,
             Status.COMPLETED,

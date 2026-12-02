@@ -3,7 +3,7 @@ from rest_framework.generics import ListAPIView
 from rest_framework.permissions import AllowAny
 
 from .models import SearchHistory
-from .serializers import PopularSearchSerializer
+from .serializers import PopularSearchSerializer, SearchHistorySerializer
 from .variables import POPULAR_SEARCH_LIMIT
 
 class PopularSearchListView(ListAPIView):
@@ -20,3 +20,17 @@ class PopularSearchListView(ListAPIView):
                 .values("query")
                 .annotate(search_count=Count("pk"))
                 .order_by("-search_count", "query")[:POPULAR_SEARCH_LIMIT])
+
+
+class MySearchHistoryListView(ListAPIView):
+    """Вернуть историю поисков авторизованного пользователя."""
+
+    serializer_class = SearchHistorySerializer
+    filter_backends = []
+
+    def get_queryset(self):
+        """Выбрать собственные поисковые события, начиная с последних."""
+        return SearchHistory.objects.filter(user=self.request.user).order_by("-created_at", "pk")
+
+
+

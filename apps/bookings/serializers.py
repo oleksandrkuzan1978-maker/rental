@@ -11,6 +11,9 @@ from .utils.choices import Status
 
 class BookingSerializer(ContactModelSerializer):
     """Создание и представление бронирования."""
+    status = serializers.ChoiceField(
+        choices=(Status.DRAFT, Status.PENDING), required=False,
+    )
     guests_count = serializers.IntegerField(read_only=True)
     # Поле decision_reason_display дает пользователю понятное название причины решения.
     decision_reason_display = serializers.CharField(
@@ -18,8 +21,7 @@ class BookingSerializer(ContactModelSerializer):
         read_only=True,
     )
 
-    # Статус бронирования остаётся только для чтения
-    # — подтверждение, отмена и завершение заявки требуют собственных правил доступа.
+    # Клиент может запросить только черновик или подачу; итог назначает сервис.
     class Meta:
         model = Booking
         fields = [
@@ -34,7 +36,7 @@ class BookingSerializer(ContactModelSerializer):
             "requires_owner_approval", "decision_reason",
             "decision_reason_display", "decided_at", "review_deadline",
         ]
-        read_only_fields = ["id", "user", "total_price", "status",
+        read_only_fields = ["id", "user", "total_price",
                             "decision_reason", "decided_at", "review_deadline",] # поля включаются в ответ,
                                                                 # Но переданные клиентом значения
                                                                 # игнорируются при проверке входящих данных.
@@ -80,9 +82,13 @@ class BookingSerializer(ContactModelSerializer):
 
 
 class BookingUpdateSerializer(serializers.ModelSerializer):
+    status = serializers.ChoiceField(
+        choices=(Status.DRAFT, Status.PENDING), required=False,
+    )
+
     class Meta:
         model = Booking
-        fields = EDITABLE_BOOKING_FIELDS
+        fields = (*EDITABLE_BOOKING_FIELDS, "status")
 
     def update(self, instance, validated_data):
         try:

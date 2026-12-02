@@ -1,7 +1,5 @@
 """Отмена бронирования арендатором."""
 
-from datetime import datetime
-
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -10,7 +8,7 @@ from django.utils.translation import gettext_lazy as _
 from apps.base.services.access import lock_active_user
 
 from ..utils.choices import DecisionReason, Status
-from ..utils.variables import CANCELLATION_NOTICE
+from .dates import validate_confirmed_change_deadline
 from .state import lock_booking
 
 
@@ -41,20 +39,7 @@ def cancel_booking(*, user, booking_id):
 
     now = timezone.now()
 
-    if booking.status == Status.CONFIRMED:
-        check_in = timezone.make_aware(
-            datetime.combine(
-                booking.start_date,
-                listing.check_in_time,
-            ),
-            timezone.get_default_timezone(),
-        )
-        cancellation_deadline = check_in - CANCELLATION_NOTICE
-
-        if now >= cancellation_deadline:
-            raise ValidationError(
-                _("The cancellation deadline has passed.")
-            )
+    validate_confirmed_change_deadline(listing, booking, now=now)
 
     booking.status = Status.CANCELLED
     booking.decision_reason = DecisionReason.USER_CANCELLED

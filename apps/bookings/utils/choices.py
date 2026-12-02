@@ -5,6 +5,7 @@ from django.utils.translation import gettext_lazy as _
 class Status(models.TextChoices):
     """Допустимые статусы бронирования."""
 
+    DRAFT = "draft", _("Draft")
     PENDING = "pending", _("Pending")
     CONFIRMED = "confirmed", _("Confirmed")
     REJECTED = "rejected", _("Rejected")

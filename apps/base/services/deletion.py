@@ -51,8 +51,8 @@ def _mark_deleted(obj, *, now, actor):
 
 
 def _cancel_booking(booking, *, reason, now):
-    """Отменить ожидающую заявку перед удалением."""
-    if booking.status != Status.PENDING:
+    """Отменить ожидающую или подтверждённую бронь перед удалением."""
+    if booking.status not in (Status.PENDING, Status.CONFIRMED):
         return
 
     booking.status = Status.CANCELLED
@@ -202,10 +202,11 @@ def soft_delete_object(*, obj, actor):
 
 
     elif isinstance(obj, Booking):
-        # Локальный импорт предотвращает циклический импорт сервисов.
+        # Локальные импорты предотвращают циклическую зависимость.
         from apps.bookings.services.state import lock_booking
+        from apps.bookings.services.dates import validate_confirmed_change_deadline
 
-        _listing, booking = lock_booking(obj.pk)
+        listing, booking = lock_booking(obj.pk)
 
         if booking.user_id != actor.pk and not actor.is_superuser:
             raise PermissionDenied(_("This booking belongs to another user."))
@@ -213,19 +214,8 @@ def soft_delete_object(*, obj, actor):
         if booking.deleted_at is not None:
             return 0, {}
 
-        allowed = {
-            Status.PENDING,
-            Status.REJECTED,
-            Status.CANCELLED,
-            Status.COMPLETED,
-        }
-
-        if booking.status not in allowed:
-            raise ValidationError(
-                _("You cannot soft-delete a confirmed booking.")
-            )
-
         now = timezone.now()
+        validate_confirmed_change_deadline(listing, booking, now=now)
 
         _cancel_booking(
             booking,

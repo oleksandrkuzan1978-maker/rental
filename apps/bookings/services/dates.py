@@ -1,5 +1,5 @@
 """Проверка дат бронирования."""
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from django.utils.translation import gettext_lazy as _
 from django.core.exceptions import ValidationError
@@ -8,7 +8,10 @@ from django.utils import timezone
 from ..utils.variables import (
     MAX_ADVANCE_BOOKING_MONTHS,
     MAX_STAY_MONTHS,
+    CANCELLATION_NOTICE,
 )
+from ..utils.choices import Status
+
 
 def _add_months(day, months):
     """Прибавить календарные месяцы с учётом последнего дня месяца."""
@@ -50,3 +53,18 @@ def validate_dates(start_date, end_date):
         raise ValidationError(_(
             "The duration of the stay cannot exceed "
             "%(months)s months.") % {"months": MAX_STAY_MONTHS})
+
+
+def validate_confirmed_change_deadline(listing, booking, *, now=None):
+    """Проверить срок изменения, отмены и удаления подтверждённой брони."""
+    if booking.status != Status.CONFIRMED:
+        return
+
+    check_in = timezone.make_aware(
+        datetime.combine(booking.start_date, listing.check_in_time),
+        timezone.get_default_timezone(),
+    )
+    if (now or timezone.now()) >= check_in - CANCELLATION_NOTICE:
+        raise ValidationError(_(
+            "This confirmed booking can no longer be modified, cancelled or deleted."
+        ))

@@ -16,6 +16,7 @@ from rest_framework.response import Response
 from ..models import Booking
 from ..serializers import BookingDecisionSerializer, BookingSerializer, BookingUpdateSerializer
 from ..services import decide_booking
+from ..utils.choices import Status
 
 
 BOOKING_WRITE_THROTTLES = (
@@ -45,7 +46,8 @@ class BookingDetailView(RetrieveAPIView):
         является арендатором заявки либо владельцем объявления"""
         return (Booking.objects.all().select_related('user')
                 .filter(Q(user=self.request.user)
-                        | Q(listing__user=self.request.user)))
+                        | (Q(listing__user=self.request.user)
+                           & ~Q(status=Status.DRAFT))))
 
 
 class BookingDecisionView(GenericAPIView):
@@ -57,7 +59,7 @@ class BookingDecisionView(GenericAPIView):
         """Разрешить доступ к заявкам на собственные объявления."""
         return Booking.objects.filter(
             listing__user=self.request.user,
-        )
+        ).exclude(status=Status.DRAFT)
 
     def patch(self, request, *args, **kwargs):
         """Подтвердить или отклонить заявку через сервис."""
@@ -119,7 +121,8 @@ class IncomingBookingListView(MyBookingListView):
     """Вернуть неудалённые заявки на объявления текущего владельца."""
     def get_queryset(self):
         """Выбрать бронирования собственных объявлений."""
-        return Booking.objects.filter(listing__user=self.request.user).select_related("user")
+        return (Booking.objects.filter(listing__user=self.request.user)
+                .exclude(status=Status.DRAFT).select_related("user"))
 
 
 class MyDeletedBookingListView(MyBookingListView):

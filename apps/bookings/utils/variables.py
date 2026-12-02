@@ -12,6 +12,8 @@ CANCELLATION_NOTICE = timedelta(days=2) # Граничный срок отмен
 
 # Перечень полей модели Booking, значения которых могут быть изменены при редактировании заявки на бронь
 EDITABLE_BOOKING_FIELDS = (
+    "start_date",
+    "end_date",
     "adults",
     "children",
     "has_pets",

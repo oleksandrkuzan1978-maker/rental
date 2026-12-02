@@ -32,7 +32,8 @@ def schedule_status_email(sender, instance, created, using, raw=False, **kwargs)
         return
 
     status_changed = getattr(instance, "_email_status_changed", False)
-    if not created and not status_changed:
+    edited = instance.__dict__.pop("_notify_booking_update", False)
+    if not created and not status_changed and not edited:
         return
 
     if instance.status not in (
@@ -47,7 +48,8 @@ def schedule_status_email(sender, instance, created, using, raw=False, **kwargs)
                .select_related("user", "listing__user")
                .get(pk=instance.pk))
 
-    subject = f"Booking — {booking.get_status_display()}"
+    event = "Booking updated" if edited else "Booking"
+    subject = f"{event} — {booking.get_status_display()}"
 
     body =  (
         f"Booking: {booking.pk}\n"

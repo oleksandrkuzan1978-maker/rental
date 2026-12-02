@@ -9,8 +9,17 @@ from .dates import validate_dates
 from .rules import listing_is_available, rejection_reason
 from .state import reject_overlapping_requests
 
+def save_inactive_booking(booking):
+    """Сохранить черновик или отменённую заявку без повторной подачи."""
+    if booking.total_price is None:
+        booking.total_price = 0
 
-def save_booking_result(listing, booking):
+    booking.full_clean()
+    booking.save()
+    return booking
+
+
+def save_booking_result(listing, booking, *, keep_confirmed=False):
     """Вызвать внутри транзакции после блокировки объявления."""
     validate_dates(booking.start_date, booking.end_date)
 
@@ -35,6 +44,10 @@ def save_booking_result(listing, booking):
     booking.full_clean()
 
     reason = rejection_reason(listing, booking)
+
+    if keep_confirmed and reason:
+        raise ValidationError({"non_field_errors": DecisionReason(reason).label,})
+
     now = timezone.now()
 
     # сохранение прежнего дедлайна
@@ -51,14 +64,9 @@ def save_booking_result(listing, booking):
         booking.status = Status.REJECTED
         booking.decided_at = now
 
-    elif (
-        booking.requires_owner_approval
-        or not listing.instant_booking_enabled
-    ):
+    elif booking.requires_owner_approval or (not keep_confirmed and not listing.instant_booking_enabled):
         booking.status = Status.PENDING
-        booking.review_deadline = (
-            previous_deadline or now + OWNER_REVIEW_TIMEOUT
-        )
+        booking.review_deadline = (previous_deadline or now + OWNER_REVIEW_TIMEOUT)
 
     else:
         booking.status = Status.CONFIRMED
