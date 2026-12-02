@@ -1,12 +1,13 @@
+"""Создание и представление бронирований."""
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
-from rest_framework.serializers import as_serializer_error
 
 from apps.base.serializers import ContactModelSerializer
-from .models import Booking
-from .services import create_booking, update_booking
-from .utils.variables import EDITABLE_BOOKING_FIELDS
-from .utils.choices import Status
+
+from ..models import Booking
+from ..services import create_booking
+from ..utils.choices import Status
 
 
 class BookingSerializer(ContactModelSerializer):
@@ -79,37 +80,3 @@ class BookingSerializer(ContactModelSerializer):
             return ""
 
         return super().get_contact_email(obj)
-
-
-class BookingUpdateSerializer(serializers.ModelSerializer):
-    status = serializers.ChoiceField(
-        choices=(Status.DRAFT, Status.PENDING), required=False,
-    )
-
-    class Meta:
-        model = Booking
-        fields = (*EDITABLE_BOOKING_FIELDS, "status")
-
-    def update(self, instance, validated_data):
-        try:
-            return update_booking(
-                user=self.context["request"].user,
-                booking_id=instance.pk,
-                changes=validated_data,
-            )
-        except DjangoValidationError as error:
-            raise serializers.ValidationError(
-                as_serializer_error(error)
-            ) from error
-
-    def to_representation(self, instance):
-        return BookingSerializer(
-            instance,
-            context=self.context,
-        ).data
-
-
-class BookingDecisionSerializer(serializers.Serializer):
-    """Решение владельца по ожидающей заявке."""
-
-    approve = serializers.BooleanField()

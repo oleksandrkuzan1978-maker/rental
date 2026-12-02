@@ -1,12 +1,17 @@
+"""Просмотр и изменение профиля пользователя."""
+
 import phonenumbers
 
-from django.db import IntegrityError, transaction
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
+from apps.base.services.access import lock_active_user
+
 
 User = get_user_model()
+
 
 class ProfileUserSerializer(serializers.ModelSerializer):
     """Просмотр профиля и изменение имени и телефона."""
@@ -51,56 +56,15 @@ class ProfileUserSerializer(serializers.ModelSerializer):
 
         return attrs
 
-class ChangeEmailSerializer(serializers.Serializer):
-    """Смена email текущего пользователя."""
-
-    email = serializers.EmailField(max_length=150)
-    current_password = serializers.CharField(
-        write_only=True,
-        trim_whitespace=False,
-    )
-
-    def validate_current_password(self, value):
-        user = self.context["request"].user
-
-        if not user.check_password(value):
-            raise serializers.ValidationError(
-                _("Incorrect current password.")
-            )
-
-        return value
-
-    def validate_email(self, value):
-        email = value.strip().lower()
-        user = self.context["request"].user
-
-        if User.all_objects.filter(
-            email__iexact=email,
-        ).exclude(pk=user.pk).exists():
-            raise serializers.ValidationError(
-                _("This email is already in use.")
-            )
-
-        return email
-
+    @transaction.atomic
     def update(self, instance, validated_data):
-        email = validated_data["email"]
+        """Изменить профиль актуального активного пользователя."""
+        user = lock_active_user(user=instance)
 
-        try:
-            with transaction.atomic():
-                instance.email = email
-                instance.save(update_fields=["email", "updated_at"])
-        except IntegrityError as error:
-            # Адрес мог занять другой запрос после проверки.
-            email_taken = User.all_objects.filter(
-                email__iexact=email,
-            ).exclude(pk=instance.pk).exists()
+        for field, value in validated_data.items():
+            setattr(user, field, value)
 
-            if email_taken:
-                raise serializers.ValidationError({
-                    "email": _("This email is already in use."),
-                }) from error
+        if validated_data:
+            user.save(update_fields=[*validated_data, "updated_at"])
 
-            raise
-
-        return instance
+        return user
