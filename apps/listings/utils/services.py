@@ -24,6 +24,14 @@ def save_listing_file(*, attachment):
         pk=attachment.listing_id,
     )
 
+    return _save_locked_listing_file(listing=listing, attachment=attachment)
+
+
+def _save_locked_listing_file(*, listing, attachment):
+    """Сохранить вложение после блокировки владельца и объявления.
+
+    Вызывать только внутри транзакции с уже полученными блокировками.
+    """
     if listing.deleted_at is not None:
         raise ValidationError(
             _("Files cannot be saved for a deleted listing.")
@@ -58,7 +66,7 @@ def save_listing_file(*, attachment):
         # ещё не сохранён в хранилище. Здесь он нужен, чтобы обычное изменение названия вложения
         # не считалось новой загрузкой.
         _check_storage_quota(
-            user_id=owner_id,
+            user_id=listing.user_id,
             uploaded_file=attachment.file,
         )
 
@@ -87,7 +95,7 @@ def add_listing_file(*, actor, listing_id, title, uploaded_file):
         title=title,
         file=uploaded_file,
     )
-    return save_listing_file(attachment=attachment)
+    return _save_locked_listing_file(listing=listing, attachment=attachment)
 
 
 def _check_storage_quota(*, user_id, uploaded_file):
