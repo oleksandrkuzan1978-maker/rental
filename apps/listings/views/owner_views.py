@@ -4,7 +4,7 @@ from django.db.models import Prefetch
 from rest_framework.generics import (
     CreateAPIView,
     ListAPIView,
-    UpdateAPIView,
+    RetrieveUpdateAPIView,
 )
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.settings import api_settings
@@ -57,7 +57,7 @@ class MyListingListView(ListAPIView):
         )
 
 
-class ListingUpdateView(UpdateAPIView):
+class ListingUpdateView(RetrieveUpdateAPIView):
     """Разрешить владельцу редактировать своё неудалённое объявление."""
 
     serializer_class = ListingSerializer

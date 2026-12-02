@@ -2,9 +2,11 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from django.db.models import Q
 
-from rest_framework.generics import CreateAPIView, ListAPIView, UpdateAPIView,  DestroyAPIView, GenericAPIView
-from rest_framework.permissions import AllowAny
+from rest_framework.generics import (CreateAPIView, ListAPIView, UpdateAPIView,
+                                     DestroyAPIView, RetrieveAPIView, GenericAPIView)
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import serializers
 from rest_framework.serializers import as_serializer_error
@@ -121,6 +123,22 @@ class MyDeletedReviewListView(ListAPIView):
         )
 
 
+class ReviewDetailView(RetrieveAPIView):
+    """Показать отзыв автору или владельцу объявления."""
+
+    serializer_class = ReviewSerializer
+    permission_classes = [IsAuthenticated]
+    filter_backends = []
+
+    def get_queryset(self):
+        return (
+            Review.objects
+            .filter(
+                Q(booking__user=self.request.user)
+                | Q(booking__listing__user=self.request.user)
+            )
+            .select_related("booking__user")
+        )
 
 
 

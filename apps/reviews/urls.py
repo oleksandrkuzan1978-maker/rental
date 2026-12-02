@@ -1,6 +1,7 @@
 from django.urls import path
-from apps.reviews.views import (ReviewCreateView, ReviewUpdateView
-                                , ReviewDeleteView, ReviewRestoreView, MyDeletedReviewListView,)
+from apps.reviews.views import (ReviewCreateView, ReviewUpdateView,
+                                ReviewDeleteView, ReviewRestoreView,
+                                ReviewDetailView, MyDeletedReviewListView,)
 
 urlpatterns = [
     path('', ReviewCreateView.as_view(), name='review_create'),
@@ -8,4 +9,6 @@ urlpatterns = [
     path('<uuid:pk>/delete/', ReviewDeleteView.as_view(), name='review_delete'),
     path('<uuid:pk>/restore/', ReviewRestoreView.as_view(), name='review_restore'),
     path('mine/deleted/', MyDeletedReviewListView.as_view(), name='my_deleted_review_list'),
+    path("<uuid:pk>/", ReviewDetailView.as_view(), name="review_detail",),
+
 ]
