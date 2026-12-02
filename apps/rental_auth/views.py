@@ -64,7 +64,7 @@ class RegisterView(AuthThrottleMixin, generics.CreateAPIView):
 class ChangePasswordView(APIView):
     """Представление для смены пароля текущего пользователя."""
 
-    def post(self, request, *args, **kwargs):
+    def patch(self, request, *args, **kwargs):
         """Сменить пароль, отозвать старые refresh-токены и выдать новую пару JWT."""
         serializer = ChangePasswordSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)

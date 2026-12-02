@@ -86,7 +86,7 @@ REST_FRAMEWORK = {'DEFAULT_FILTER_BACKENDS': ('django_filters.rest_framework.Dja
                     'auth': '10/m', # юзер может совершить не более 10 попыток залогинится в минуту
 
                     'booking_hour': '30/hour',
-                    'listing_create': '5/hour',
+                    'listing_create': '30/hour',
                 },
               }
 

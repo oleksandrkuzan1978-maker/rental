@@ -118,7 +118,7 @@ class ListingDetailView(RetrieveAPIView):
             user__is_active=True,
             user__deleted_at__isnull=True,
         )
-        .select_related("user")
+        .select_related("user", "city__state", "city_district")
     )
 
     def retrieve(self, request, *args, **kwargs):

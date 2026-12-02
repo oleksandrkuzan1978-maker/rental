@@ -76,4 +76,5 @@ class ListingFilter(filters.FilterSet):
             "city",
             "city_district",
             "property_type",
+            "status",
         )

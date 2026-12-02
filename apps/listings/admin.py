@@ -35,7 +35,7 @@ class ListingFileAdmin(SoftDeleteAdminMixin):
     def get_readonly_fields(self, request, obj=None):
         """Запретить ручное изменение даты удаления и связи вложения."""
         if obj is not None:
-            return ("listing", "deleted_at")
+            return "listing", "file", "deleted_at"
 
         return ("deleted_at",)
 

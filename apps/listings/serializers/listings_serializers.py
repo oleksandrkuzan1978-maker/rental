@@ -38,6 +38,10 @@ class ListingListSerializer(serializers.ModelSerializer):
 class ListingSerializer(ContactModelSerializer):
     """Сериализатор объявлений со списком прикреплённых файлов."""
     files = serializers.SerializerMethodField()
+    state_code = serializers.CharField(source="city.state_id", read_only=True, default=None,)
+    state_name = serializers.CharField(source="city.state.name", read_only=True, default=None,)
+    city_name = serializers.CharField(source="city.name", read_only=True, default=None,)
+    district_name = serializers.CharField(source="city_district.name", read_only=True, default=None,)
 
     def get_files(self, obj):
         """Вернуть неудалённые вложения неудалённого объявления."""
@@ -55,8 +59,9 @@ class ListingSerializer(ContactModelSerializer):
 
         model = Listing
         fields = ["id", "user", "title", "description", "property_type",
-                  "price_per_night", "rooms", "city", "city_district", "street",
-                "house", "apartment", "plz", "status", "files",
+                  "price_per_night", "rooms", "state_code", "state_name", "city", "city_name",
+                  "city_district", "district_name", "street",
+                  "house", "apartment", "plz", "status", "files",
                   "show_phone", "show_email",
                   "contact_phone", "contact_email",
                   "max_guests", "pets_allowed", "instant_booking_enabled",
