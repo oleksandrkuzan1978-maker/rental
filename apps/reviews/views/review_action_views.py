@@ -2,17 +2,16 @@
 
 
 from rest_framework.generics import DestroyAPIView, GenericAPIView, ListAPIView
-from rest_framework.response import Response
 
 from apps.bookings.models import Booking
 
-from apps.base.views import ServiceOperationMixin
+from apps.base.views import RestoreMixin, SoftDeleteMixin
 
 from ..models import Review
 from ..serializers import ReviewSerializer
 
 
-class ReviewDeleteView(ServiceOperationMixin, DestroyAPIView):
+class ReviewDeleteView(SoftDeleteMixin, DestroyAPIView):
     """Мягко удалить собственный отзыв."""
     not_found_exceptions = (Review.DoesNotExist, Booking.DoesNotExist)
     not_found_message = "Review or booking not found."
@@ -24,12 +23,8 @@ class ReviewDeleteView(ServiceOperationMixin, DestroyAPIView):
         """Выбрать собственные неудалённые отзывы."""
         return Review.objects.filter(booking__user=self.request.user)
 
-    def perform_destroy(self, instance):
-        """Удалить отзыв через существующий сервис."""
-        self.run_operation(instance.soft_delete, actor=self.request.user)
 
-
-class ReviewRestoreView(ServiceOperationMixin, GenericAPIView):
+class ReviewRestoreView(RestoreMixin, GenericAPIView):
     """Восстановить собственный мягко удалённый отзыв."""
     not_found_exceptions = (Review.DoesNotExist, Booking.DoesNotExist)
     not_found_message = "Review or booking not found."
@@ -43,14 +38,6 @@ class ReviewRestoreView(ServiceOperationMixin, GenericAPIView):
         return Review.deleted_objects.filter(
             booking__user=self.request.user,
         )
-
-    def post(self, request, *args, **kwargs):
-        """Восстановить отзыв и вернуть его данные."""
-        review = self.get_object()
-
-        review = self.run_operation(review.restore, actor=request.user)
-
-        return Response(self.get_serializer(review).data)
 
 
 class MyDeletedReviewListView(ListAPIView):

@@ -3,7 +3,7 @@
 from rest_framework.generics import DestroyAPIView, GenericAPIView, ListAPIView
 from rest_framework.response import Response
 
-from apps.base.views import ServiceOperationMixin
+from apps.base.views import ServiceOperationMixin, SoftDeleteMixin
 
 from ..models import Listing
 from ..serializers import DeletedListingListSerializer, ListingSerializer
@@ -19,7 +19,7 @@ class MyDeletedListingListView(ListAPIView):
                 .select_related("city", "city_district").order_by("-created_at", "pk"))
 
 
-class ListingDeleteView(ServiceOperationMixin, DestroyAPIView):
+class ListingDeleteView(SoftDeleteMixin, DestroyAPIView):
     """Мягко удалить собственное объявление."""
     not_found_exceptions = (Listing.DoesNotExist,)
     not_found_message = "Listing not found."
@@ -30,10 +30,6 @@ class ListingDeleteView(ServiceOperationMixin, DestroyAPIView):
     def get_queryset(self):
         """Ограничить выборку собственными неудалёнными объявлениями."""
         return Listing.objects.filter(user=self.request.user)
-
-    def perform_destroy(self, instance):
-        """Вызвать сервис удаления и преобразовать ожидаемые ошибки."""
-        self.run_operation(instance.soft_delete, actor=self.request.user)
 
 
 class ListingRestoreView(ServiceOperationMixin, GenericAPIView):

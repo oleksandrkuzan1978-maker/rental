@@ -5,7 +5,7 @@ from rest_framework.response import Response
 
 from apps.listings.models import Listing
 
-from apps.base.views import ServiceOperationMixin
+from apps.base.views import RestoreMixin, ServiceOperationMixin, SoftDeleteMixin
 
 from ..models import Booking
 from ..serializers import BookingSerializer
@@ -53,25 +53,13 @@ class BookingCompleteView(BookingOperationView):
         return Response(self.get_serializer(booking).data)
 
 
-class BookingDeleteView(BookingOperationView, DestroyAPIView):
+class BookingDeleteView(SoftDeleteMixin, BookingOperationView, DestroyAPIView):
     """Мягко удалить собственное бронирование."""
 
-    def perform_destroy(self, instance):
-        """Удалить запись через существующий сервис."""
-        self.run_operation(instance.soft_delete, actor=self.request.user,)
 
-
-class BookingRestoreView(BookingOperationView):
+class BookingRestoreView(RestoreMixin, BookingOperationView):
     """Восстановить собственное бронирование в истории."""
 
     def get_queryset(self):
         """Выбрать собственные мягко удалённые бронирования."""
         return Booking.deleted_objects.filter(user=self.request.user)
-
-    def post(self, request, *args, **kwargs):
-        """Восстановить запись без возобновления бронирования."""
-        booking = self.get_object()
-
-        booking = self.run_operation(booking.restore, actor=request.user,)
-
-        return Response(self.get_serializer(booking).data)
