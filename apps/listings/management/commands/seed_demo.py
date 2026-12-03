@@ -8,7 +8,6 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from secrets import token_urlsafe
 
-from django.contrib.auth.models import Group
 from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -65,8 +64,6 @@ class Command(BaseCommand):
         cities = City.objects.in_bulk(("11000000", "05913000"), field_name="ags")
         if len(cities) != 2:
             raise CommandError("Import the cities first. Berlin and Dortmund are required.")
-
-        Group.objects.get_or_create(name="Staff")
 
         # Use random passwords. Set a known password with manage.py changepassword.
         landlord = User.objects.create_user(
