@@ -1,5 +1,6 @@
 from django.db import IntegrityError, transaction
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.http import Http404
 from django.utils.translation import gettext_lazy as _
 
 from rest_framework import serializers
@@ -99,9 +100,10 @@ class ListingSerializer(ContactModelSerializer):
         owner = lock_active_user(user=listing_obj.user)
 
         if not listing_obj._state.adding:
-            listing_obj = Listing.all_objects.select_for_update().get(
-                pk=listing_obj.pk,
-            )
+            try:
+                listing_obj = Listing.all_objects.select_for_update().get(pk=listing_obj.pk,)
+            except Listing.DoesNotExist as error:
+                raise Http404("Listing not found.") from error
 
             if listing_obj.deleted_at is not None:
                 raise serializers.ValidationError(

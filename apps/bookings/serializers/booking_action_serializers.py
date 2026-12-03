@@ -1,5 +1,5 @@
 """Редактирование бронирований и решение владельца."""
-
+from django.http import Http404
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from rest_framework.serializers import as_serializer_error
@@ -27,6 +27,8 @@ class BookingUpdateSerializer(serializers.ModelSerializer):
                 booking_id=instance.pk,
                 changes=validated_data,
             )
+        except Booking.DoesNotExist as error:
+            raise Http404("Booking not found.") from error
         except DjangoValidationError as error:
             raise serializers.ValidationError(
                 as_serializer_error(error)

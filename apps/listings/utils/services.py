@@ -69,8 +69,11 @@ def _save_locked_listing_file(*, listing, attachment):
             user_id=listing.user_id,
             uploaded_file=attachment.file,
         )
+    try:
+        attachment.full_clean()
+    except FileNotFoundError as error:
+        raise ValidationError(_("The file is missing from storage.")) from error
 
-    attachment.full_clean()
     attachment.save()
 
     return attachment
