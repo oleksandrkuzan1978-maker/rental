@@ -25,6 +25,13 @@ class UserEditForm(UserChangeForm):
 
         model = User
 
+    def clean(self):
+        """Проверить согласованность прав суперпользователя и доступа в админку."""
+        cleaned_data = super().clean()
+        if cleaned_data.get("is_superuser") and not cleaned_data.get("is_staff"):
+            self.add_error("is_staff", "A superuser must have staff access.")
+        return cleaned_data
+
 
 # Register your models here.
 @admin.register(User)
@@ -33,6 +40,7 @@ class UserAdmin(SoftDeleteAdminMixin, BaseUserAdmin):
 
     add_form = UserAddForm
     form = UserEditForm
+    filter_horizontal = ("groups", "user_permissions")
 
     list_display = ("email", "name", 'phone', "is_active", "is_staff", "is_superuser", "created_at", "last_login")
     search_fields = ("email", "name", 'phone')
@@ -48,8 +56,10 @@ class UserAdmin(SoftDeleteAdminMixin, BaseUserAdmin):
         ("Профиль", {
             "fields": ("name", "phone"),
         }),
-        ("Доступ", {
-            "fields": ("is_active", "is_staff"),
+        ("Access", {
+            "fields": (
+                "is_active", "is_staff", "is_superuser", "groups", "user_permissions",
+            ),
         }),
         ("Даты", {
             "fields": (
@@ -57,6 +67,7 @@ class UserAdmin(SoftDeleteAdminMixin, BaseUserAdmin):
                 "created_at",
                 "updated_at",
                 "deleted_at",
+                "restore_requires_superuser",
             ),
         }),
     )
@@ -81,8 +92,11 @@ class UserAdmin(SoftDeleteAdminMixin, BaseUserAdmin):
         return request.user.is_superuser
 
     def has_change_permission(self, request, obj=None):
-        """Разрешить изменение аккаунтов суперпользователям."""
-        return request.user.is_superuser
+        """Разрешить суперпользователю изменение неудалённых аккаунтов."""
+        return (
+            request.user.is_superuser
+            and super().has_change_permission(request, obj)
+        )
 
 
 

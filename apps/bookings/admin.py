@@ -1,6 +1,8 @@
 """Настройки административного списка бронирований."""
 
 from django.contrib import admin
+from django.urls import reverse
+from django.utils.html import format_html
 from .models import  Booking
 from apps.base.admin import SoftDeleteAdminMixin
 
@@ -10,21 +12,52 @@ from apps.base.admin import SoftDeleteAdminMixin
 class BookingAdmin(SoftDeleteAdminMixin):
     """Показывает даты, стоимость и статус бронирования в админке."""
 
-    list_display = ('id', 'user', 'listing', 'start_date', 'end_date',
-                    'total_price', 'status',
-                    "adults", "children", "has_pets",
-                    "requires_owner_approval", "decision_reason", "decided_at", "review_deadline",)
-    readonly_fields = ('id', 'user', 'listing', 'start_date',
-                       "status", 'end_date', 'total_price', 'description',
-                       "adults", "children", "has_pets",
-                       "requires_owner_approval", "decision_reason", "decided_at", "review_deadline",
-                       )
-    list_select_related = ('user', 'listing')
-    search_fields = ('user__email', "listing__title")
-    list_filter = ("start_date", 'end_date', 'status')
-    ordering = ('-created_at',)
+    list_display = (
+        "details_link", "listing_link", "tenant_link", "start_date", "end_date",
+        "total_price", "status", "review_deadline",
+    )
+    list_display_links = None
+    list_select_related = ("user", "listing")
+    search_fields = ("=id", "user__email", "listing__title")
+    list_filter = ("start_date", "end_date", "status")
+    ordering = ("-created_at", "pk")
+    fieldsets = (
+        ("General", {"fields": ("listing_link", "tenant_link", "status", "total_price")}),
+        ("Stay", {"fields": ("start_date", "end_date", "adults", "children", "has_pets")}),
+        ("Request", {"fields": (
+            "description", "requires_owner_approval", "decision_reason", "decided_at", "review_deadline",
+        )}),
+        ("Contact visibility", {"fields": ("show_phone", "show_email")}),
+        ("Record details", {"fields": (
+            "id", "created_at", "updated_at", "deleted_at", "restore_requires_superuser",
+        ), "classes": ("collapse",)}),
+    )
+    readonly_fields = ("listing_link", "tenant_link")
+
+    @admin.display(description="Booking")
+    def details_link(self, obj):
+        """Открыть подробности брони, не занимая таблицу полным UUID."""
+        url = reverse(f"{self.admin_site.name}:bookings_booking_change", args=[obj.pk])
+        return format_html('<a href="{}">{}</a>', url, "Details")
+
+    @admin.display(description="Listing", ordering="listing__title")
+    def listing_link(self, obj):
+        """Вернуть ссылку на объявление бронирования."""
+        url = reverse(f"{self.admin_site.name}:listings_listing_change", args=[obj.listing_id])
+        return format_html('<a href="{}">{}</a>', url, obj.listing.title)
+
+    @admin.display(description="Tenant", ordering="user__email")
+    def tenant_link(self, obj):
+        """Вернуть ссылку на аккаунт арендатора."""
+        url = reverse(f"{self.admin_site.name}:users_user_change", args=[obj.user_id])
+        return format_html('<a href="{}">{}</a>', url, obj.user.email)
+
     # Метод has_add_permission Django вызывает, чтобы узнать,
     # разрешено ли добавление объектов через стандартную админку.
     def has_add_permission(self, request):
         """Запретить стандартное создание брони через админку."""
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        """Разрешать изменение брони только через сервисные операции."""
         return False

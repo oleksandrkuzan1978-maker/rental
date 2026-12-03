@@ -1,35 +1,40 @@
-"""Администрирование истории просмотров и поисковых запросов."""
+"""Просмотр статистики без ручного создания и изменения событий."""
 
-# from itertools import count
 from django.contrib import admin
-from .models import ListingView, SearchHistory
-# from django.contrib import messages
-# from django.utils.formats import date_format
-# from django.utils import timezone
 
-# Register your models here.
 from apps.base.admin import SuperuserDeleteAdminMixin
+
+from .models import ListingView, SearchHistory
+
+
+class StatisticsAdmin(SuperuserDeleteAdminMixin):
+    """Разрешить просмотр событий и физическое удаление суперпользователю."""
+
+    list_filter = ("created_at",)
+    ordering = ("-created_at", "pk")
+
+    def has_add_permission(self, request):
+        """События создаются приложением, а не формой админки."""
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        """Запретить стандартное изменение записанных событий."""
+        return False
 
 
 @admin.register(ListingView)
-class ListingViewAdmin(SuperuserDeleteAdminMixin, admin.ModelAdmin):
-    """Настройки поиска и фильтрации просмотров в админке."""
+class ListingViewAdmin(StatisticsAdmin):
+    """Просмотр открытий объявлений с поиском по объявлению."""
 
-    list_display = ('id', 'listing', 'created_at')
-    list_select_related = ('listing',)
-    search_fields = ("listing__id",)
-    list_filter = ('listing',)
-    ordering = ('-created_at',)
+    list_display = ("id", "listing", "created_at")
+    list_select_related = ("listing",)
+    search_fields = ("=listing__id", "listing__title")
 
 
 @admin.register(SearchHistory)
-class SearchHistoryAdmin(SuperuserDeleteAdminMixin, admin.ModelAdmin):
-    """Настройки просмотра истории поиска в админке."""
+class SearchHistoryAdmin(StatisticsAdmin):
+    """Просмотр поисковых событий с поиском по фразе и пользователю."""
 
-    list_display = ('id', 'user', 'query', 'created_at')
-    list_select_related = ('user',)
-    search_fields = ('user__email', "query")
-    list_filter = ('user',)
-    ordering = ('-created_at',)
-
-
+    list_display = ("id", "user", "query", "created_at")
+    list_select_related = ("user",)
+    search_fields = ("user__email", "query")

@@ -1,10 +1,14 @@
 """Администрирование объявлений, вложений, адресов и городов."""
 from django.contrib import admin
 from django.contrib import messages
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import redirect
+from django.http import HttpResponseNotAllowed, JsonResponse
+from django.urls import path, reverse
+from django.utils.html import format_html
 
-from .models import  Listing, ListingFile, City
+from .models import Listing, ListingFile, City, CityDistrict
+from .forms import ListingAdminForm
 from .utils.services import save_listing_file
 from apps.base.admin import SoftDeleteAdminMixin
 # Register your models here.
@@ -12,32 +16,96 @@ from apps.base.admin import SoftDeleteAdminMixin
 class ListingAdmin(SoftDeleteAdminMixin):
     """Настройки просмотра и редактирования объявлений в админке."""
 
-    list_display = ('id', 'title', "description", "user", 'price_per_night'
-                        , 'property_type', 'status', 'created_at'
-                        , "city", "city_district", "street", "house", "apartment", "plz")
-    list_select_related = ('user', "city", "city_district")
-    search_fields = ('title', 'description'
-                         , "street", "house", "plz", "city__name")
-    list_filter = ("city__state", "price_per_night", 'status', 'property_type', 'created_at')
-    autocomplete_fields = ("city",)
-    ordering = ('-created_at',)
+    form = ListingAdminForm
+    list_display = (
+        "title", "user", "city", "price_per_night", "status", "created_at",
+    )
+    list_select_related = ("user", "city", "city_district")
+    search_fields = ("=id", "title", "description", "street", "house", "plz", "city__name")
+    list_filter = ("city__state", "status", "property_type", "created_at")
+    autocomplete_fields = ("city", "user")
+    ordering = ("-created_at", "pk")
+    readonly_fields = ("id", "created_at", "updated_at")
+    fieldsets = (
+        ("General", {"fields": ("title", "user", "description", "property_type", "status")}),
+        ("Address", {"fields": ("city", "city_district", "street", "house", "apartment", "plz")}),
+        ("Stay conditions", {"fields": (
+            "price_per_night", "rooms", "max_guests", "pets_allowed",
+            "instant_booking_enabled", "check_in_time", "check_out_time",
+        )}),
+        ("Contact visibility", {"fields": ("show_phone", "show_email")}),
+        ("Record details", {"fields": (
+            "id", "created_at", "updated_at", "deleted_at", "restore_requires_superuser",
+        ), "classes": ("collapse",)}),
+    )
+
+    def get_form(self, request, obj=None, **kwargs):
+        """Передать форме адрес загрузки районов выбранного города."""
+        form = super().get_form(request, obj, **kwargs)
+        if "city" in form.base_fields:
+            form.base_fields["city"].widget.attrs["data-districts-url"] = reverse(
+                f"{self.admin_site.name}:listings_listing_districts",
+            )
+        return form
+
+    def get_urls(self):
+        """Добавить защищённый адрес списка районов для формы админки."""
+        return [
+            path("districts/", self.admin_site.admin_view(self.districts_view),
+                 name="listings_listing_districts"),
+            *super().get_urls(),
+        ]
+
+    def districts_view(self, request):
+        """Вернуть районы города сотруднику с доступом к объявлениям."""
+        if request.method != "GET":
+            return HttpResponseNotAllowed(["GET"])
+        if not self.has_view_or_change_permission(request):
+            raise PermissionDenied
+        try:
+            city_id = int(request.GET.get("city", ""))
+        except (TypeError, ValueError):
+            return JsonResponse({"detail": "Invalid city identifier."}, status=400)
+        districts = CityDistrict.objects.filter(city_id=city_id).order_by("name", "pk")
+        return JsonResponse({"results": list(districts.values("id", "name"))})
+
+    class Media:
+        """Подключить обновление районов при смене города."""
+        js = ("listings/admin/city_districts.js",)
 
 
 @admin.register(ListingFile)
 class ListingFileAdmin(SoftDeleteAdminMixin):
     """Управление вложениями с проверкой лимита файлов объявления."""
 
-    list_display = ("id", "title", "listing", "file")
+    list_display = ("title", "listing_link", "created_at")
+    list_display_links = ("title",)
     list_select_related = ("listing",)
     search_fields = ("title", "listing__title")
     ordering = ("title", "-created_at")
 
-    def get_readonly_fields(self, request, obj=None):
-        """Запретить ручное изменение даты удаления и связи вложения."""
-        if obj is not None:
-            return "listing", "file", "deleted_at"
+    readonly_fields = ("id", "created_at", "updated_at")
+    fieldsets = (
+        ("General", {"fields": ("title", "listing", "file")}),
+        ("Record details", {"fields": (
+            "id", "created_at", "updated_at", "deleted_at", "restore_requires_superuser",
+        ), "classes": ("collapse",)}),
+    )
 
-        return ("deleted_at",)
+    @admin.display(description="Listing", ordering="listing__title")
+    def listing_link(self, obj):
+        """Открыть связанное объявление на отдельной странице админки."""
+        url = reverse(f"{self.admin_site.name}:listings_listing_change", args=[obj.listing_id])
+        return format_html('<a href="{}">{}</a>', url, obj.listing.title)
+
+    def get_readonly_fields(self, request, obj=None):
+        """Защитить служебные поля, связь и содержимое существующего файла."""
+        fields = super().get_readonly_fields(request, obj)
+
+        if obj is not None:
+            return (*fields, "listing", "file")
+
+        return fields
 
     def save_model(self, request, obj, form, change):
         """Сохранить вложение через общий сервис."""
