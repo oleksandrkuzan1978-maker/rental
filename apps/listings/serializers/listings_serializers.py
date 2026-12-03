@@ -23,6 +23,23 @@ class ListingListSerializer(serializers.ModelSerializer):
         default=None,
     )
     files = ListingFileSerializer(many=True, read_only=True)
+    average_rating = serializers.FloatField(
+        read_only=True,
+        allow_null=True,
+        default=None,
+    )
+
+    views_count = serializers.IntegerField(
+        read_only=True,
+        allow_null=True,
+        default=None,
+    )
+
+    reviews_count = serializers.IntegerField(
+        read_only=True,
+        allow_null=True,
+        default=None,
+    )
 
     class Meta:
         """Поля карточки, предназначенные для чтения."""
@@ -31,6 +48,7 @@ class ListingListSerializer(serializers.ModelSerializer):
         fields = ("id", "title", "city", "city_name", "status",
                   "city_district", "district_name", "property_type", "price_per_night",
                   "rooms", "max_guests", "instant_booking_enabled", "files",
+                  "average_rating", "views_count", "reviews_count",
         )
         read_only_fields = fields
 

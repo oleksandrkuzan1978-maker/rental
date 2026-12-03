@@ -5,6 +5,7 @@ from django.utils.translation import gettext_lazy as _
 from django_filters import rest_framework as filters
 
 from .models import Listing
+from .utils.validators import validate_plz
 
 # проверка параметров фильтрации через форму проще чем через сериализатор
 class ListingFilterForm(forms.Form):
@@ -66,6 +67,10 @@ class ListingFilter(filters.FilterSet):
         min_value=0,
         decimal_places=1,
     )
+    plz = filters.CharFilter(validators=[validate_plz])
+    max_guests = filters.NumberFilter(lookup_expr="gte", min_value=1, decimal_places=0)
+    pets_allowed = filters.BooleanFilter()
+
 
     class Meta:
         """Модель, стандартные фильтры и проверка диапазонов."""

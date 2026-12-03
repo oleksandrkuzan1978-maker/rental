@@ -1,5 +1,5 @@
 """Публичный поиск и просмотр объявлений."""
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, Prefetch, Q, Avg
 from uuid import uuid4
 from django.core.cache import cache
 
@@ -24,7 +24,8 @@ class ListingListView(ListAPIView):
     filterset_class = ListingFilter
 
     search_fields = ("title", "description")
-    ordering_fields = ("price_per_night", "created_at", "id", "views_count", "reviews_count",)
+    ordering_fields = ("price_per_night", "created_at", "id"
+                           , "views_count", "reviews_count",  "average_rating",)
     ordering = ("-created_at", "id")
 
     queryset = (
@@ -59,22 +60,43 @@ class ListingListView(ListAPIView):
         return response
 
     def get_queryset(self):
-        """Вычислить показатели популярности только для нужной сортировки."""
+        """Вычислить все показатели при сортировке по одному из них."""
         queryset = super().get_queryset()
 
-        ordering_fields = {
+        requested_ordering = {
             field.strip().lstrip("-")
-            for field in self.request.query_params.get("ordering", "").split(",")
+            for field in self.request.query_params.get(
+                "ordering", ""
+            ).split(",")
         }
-        if "views_count" in ordering_fields:
-            queryset = queryset.annotate(views_count=Count("views", distinct=True),)
 
-        if "reviews_count" in ordering_fields:
+        if requested_ordering & {
+            "average_rating",
+            "views_count",
+            "reviews_count",
+        }:
+            visible_reviews = Q(
+                bookings__reviews__deleted_at__isnull=True,
+            )
+
             queryset = queryset.annotate(
-                reviews_count=Count("bookings__reviews"
-                                    , filter=Q(bookings__reviews__deleted_at__isnull=True)
-                                    , distinct=True),)
+                average_rating=Avg(
+                    "bookings__reviews__rating",
+                    filter=visible_reviews,
+                ),
+                views_count=Count(
+                    "views",
+                    distinct=True,
+                ),
+                reviews_count=Count(
+                    "bookings__reviews",
+                    filter=visible_reviews,
+                    distinct=True,
+                ),
+            )
+
         return queryset
+
 
 # get_view_visitor определяет посетителя и при необходимости устанавливает cookie;
 # используется далее в ListingDetailView.retrieve
