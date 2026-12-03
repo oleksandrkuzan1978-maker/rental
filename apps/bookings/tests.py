@@ -1,3 +1,361 @@
-from django.test import TestCase
+"""Юнит-тесты дат и интеграционные тесты сервисов бронирования."""
 
-# Create your tests here.
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+
+from apps.bookings.models import Booking
+from apps.bookings.services import dates
+from apps.bookings.services.creation import create_booking
+from apps.bookings.services.updating import update_booking
+from apps.bookings.utils.choices import DecisionReason, Status
+from apps.bookings.utils.variables import CANCELLATION_NOTICE, OWNER_REVIEW_TIMEOUT
+from apps.listings.models import City, Listing, State
+from apps.listings.utils.choices import ListingStatus, Types
+from apps.users.models import User
+
+
+@pytest.fixture
+def fixed_today(monkeypatch):
+    """Зафиксировать текущую дату для воспроизводимости тестов."""
+    today = date(2026, 1, 15)
+    monkeypatch.setattr(dates.timezone, "localdate", lambda: today)
+    return today
+
+
+@pytest.mark.parametrize(
+    ("start_date", "end_date"),
+    [
+        pytest.param(
+            date(2026, 1, 14),
+            date(2026, 1, 20),
+            id="arrival-in-past",
+        ),
+        pytest.param(
+            date(2026, 1, 20),
+            date(2026, 1, 19),
+            id="departure-before-arrival",
+        ),
+        pytest.param(
+            date(2026, 1, 20),
+            date(2026, 1, 20),
+            id="departure-on-arrival",
+        ),
+        pytest.param(
+            date(2026, 10, 16),
+            date(2026, 10, 17),
+            id="arrival-after-nine-months",
+        ),
+        pytest.param(
+            date(2026, 1, 20),
+            date(2026, 4, 21),
+            id="stay-longer-than-three-months",
+        ),
+    ],
+)
+def test_invalid_booking_dates(fixed_today, start_date, end_date):
+    """Отклонить даты, нарушающие правила бронирования."""
+    with pytest.raises(ValidationError):
+        dates.validate_dates(start_date, end_date)
+
+
+@pytest.mark.parametrize(
+    ("start_date", "end_date"),
+    [
+        pytest.param(
+            date(2026, 10, 15),
+            date(2026, 10, 16),
+            id="arrival-exactly-nine-months-ahead",
+        ),
+        pytest.param(
+            date(2026, 1, 20),
+            date(2026, 4, 20),
+            id="stay-exactly-three-months",
+        ),
+    ],
+)
+def test_allowed_booking_dates(fixed_today, start_date, end_date):
+    """Разрешить даты на допустимых границах."""
+    dates.validate_dates(start_date, end_date)
+
+
+@pytest.mark.parametrize(
+    ("day", "months", "expected"),
+    [
+        pytest.param(
+            date(2026, 1, 31),
+            1,
+            date(2026, 2, 28),
+            id="february-in-regular-year",
+        ),
+        pytest.param(
+            date(2028, 1, 31),
+            1,
+            date(2028, 2, 29),
+            id="february-in-leap-year",
+        ),
+        pytest.param(
+            date(2026, 12, 31),
+            1,
+            date(2027, 1, 31),
+            id="next-year",
+        ),
+    ],
+)
+def test_add_calendar_months(day, months, expected):
+    """Учесть длину месяца, високосный год и переход года."""
+    assert dates._add_months(day, months) == expected
+
+
+@pytest.fixture
+def confirmed_booking_deadline():
+    """Подготовить данные подтверждённой брони и границу отмены."""
+    listing = SimpleNamespace(check_in_time=time(14, 0))
+    booking = SimpleNamespace(
+        status=Status.CONFIRMED,
+        start_date=date(2026, 6, 15),
+    )
+
+    check_in = timezone.make_aware(
+        datetime.combine(booking.start_date, listing.check_in_time),
+        timezone.get_default_timezone(),
+    )
+    deadline = check_in - CANCELLATION_NOTICE
+
+    return listing, booking, deadline
+
+
+def test_confirmed_change_before_deadline(confirmed_booking_deadline):
+    """Разрешить изменение непосредственно перед границей."""
+    listing, booking, deadline = confirmed_booking_deadline
+
+    dates.validate_confirmed_change_deadline(
+        listing,
+        booking,
+        now=deadline - timedelta(microseconds=1),
+    )
+
+
+@pytest.mark.parametrize(
+    "offset",
+    [
+        pytest.param(timedelta(0), id="exactly-at-deadline"),
+        pytest.param(
+            timedelta(microseconds=1),
+            id="after-deadline",
+        ),
+    ],
+)
+def test_confirmed_change_at_or_after_deadline(
+    confirmed_booking_deadline,
+    offset,
+):
+    """Запретить изменение на границе и после неё."""
+    listing, booking, deadline = confirmed_booking_deadline
+
+    with pytest.raises(ValidationError):
+        dates.validate_confirmed_change_deadline(
+            listing,
+            booking,
+            now=deadline + offset,
+        )
+
+
+@pytest.fixture
+def booking_context(db):
+    """Подготовить пользователей, опубликованное объявление и даты."""
+    owner = User.objects.create_user(
+        name="Owner", email="owner@example.com", password="TestPassword123!",
+    )
+    tenant = User.objects.create_user(
+        name="Tenant", email="tenant@example.com", password="TestPassword123!",
+    )
+    state = State.objects.create(code="11", name="Berlin")
+    city = City.objects.create(ags="11000000", name="Berlin", state=state)
+    listing = Listing(
+        user=owner, title="Test apartment", property_type=Types.APARTMENT,
+        status=ListingStatus.PUBLISHED, city=city, street="Teststraße",
+        house="10", plz="10115", price_per_night=Decimal("50.00"),
+        max_guests=3, pets_allowed=False, instant_booking_enabled=True,
+    )
+    listing.full_clean()
+    listing.save()
+    start_date = timezone.localdate() + timedelta(days=10)
+    return SimpleNamespace(
+        owner=owner, tenant=tenant, listing=listing,
+        start_date=start_date, end_date=start_date + timedelta(days=3),
+    )
+
+
+@pytest.fixture
+def make_booking(booking_context):
+    """Создавать заявки через настоящий сервис проекта."""
+    context = booking_context
+
+    def create(**changes):
+        data = {
+            "user": context.tenant,
+            "listing_id": context.listing.pk,
+            "start_date": context.start_date,
+            "end_date": context.end_date,
+        }
+        data.update(changes)
+        return create_booking(**data)
+
+    return create
+
+
+def test_instant_booking_is_confirmed(make_booking):
+    booking = make_booking()
+    booking.refresh_from_db()
+    assert booking.status == Status.CONFIRMED
+    assert booking.decision_reason == DecisionReason.AUTO_CONFIRMED
+    assert booking.total_price == Decimal("150.00")
+    assert booking.decided_at is not None
+    assert booking.review_deadline is None
+
+
+def test_booking_without_instant_confirmation_is_pending(booking_context, make_booking):
+    listing = booking_context.listing
+    listing.instant_booking_enabled = False
+    listing.save(update_fields=["instant_booking_enabled"])
+    before = timezone.now()
+    booking = make_booking()
+    after = timezone.now()
+    booking.refresh_from_db()
+    assert booking.status == Status.PENDING
+    assert booking.decided_at is None
+    assert before + OWNER_REVIEW_TIMEOUT <= booking.review_deadline <= after + OWNER_REVIEW_TIMEOUT
+
+
+def test_special_conditions_require_owner_decision(make_booking):
+    booking = make_booking(requires_owner_approval=True, description="Late arrival.")
+    booking.refresh_from_db()
+    assert booking.status == Status.PENDING
+    assert booking.review_deadline is not None
+
+
+def test_special_conditions_without_description_are_rejected(make_booking):
+    before = Booking.all_objects.count()
+    with pytest.raises(ValidationError) as error:
+        make_booking(requires_owner_approval=True, description="   ")
+    assert "description" in error.value.message_dict
+    assert Booking.all_objects.count() == before
+
+
+@pytest.mark.parametrize(
+    ("changes", "reason"),
+    [
+        pytest.param({"adults": 3, "children": 1}, DecisionReason.CAPACITY_EXCEEDED, id="capacity-exceeded"),
+        pytest.param({"has_pets": True}, DecisionReason.PETS_NOT_ALLOWED, id="pets-not-allowed"),
+    ],
+)
+def test_booking_is_saved_as_rejected(make_booking, changes, reason):
+    booking = make_booking(**changes)
+    booking.refresh_from_db()
+    assert booking.status == Status.REJECTED
+    assert booking.decision_reason == reason
+    assert booking.decided_at is not None
+
+
+def test_confirmed_booking_blocks_overlapping_dates(booking_context, make_booking):
+    existing = make_booking()
+    assert existing.status == Status.CONFIRMED
+    booking = make_booking(
+        start_date=booking_context.start_date + timedelta(days=1),
+        end_date=booking_context.end_date + timedelta(days=1),
+    )
+    booking.refresh_from_db()
+    assert booking.status == Status.REJECTED
+    assert booking.decision_reason == DecisionReason.DATES_UNAVAILABLE
+
+
+def test_arrival_on_previous_departure_date_is_allowed(make_booking):
+    existing = make_booking()
+    booking = make_booking(
+        start_date=existing.end_date,
+        end_date=existing.end_date + timedelta(days=2),
+    )
+    booking.refresh_from_db()
+    assert booking.status == Status.CONFIRMED
+
+
+@pytest.mark.parametrize(
+    "existing_status",
+    [Status.DRAFT, Status.PENDING, Status.REJECTED, Status.CANCELLED, Status.COMPLETED],
+)
+def test_other_statuses_do_not_block_dates(make_booking, existing_status):
+    existing = make_booking(status=Status.DRAFT)
+    # Подготовка состояния: проверяется занятость дат, а не переход статуса.
+    Booking.all_objects.filter(pk=existing.pk).update(status=existing_status)
+    booking = make_booking()
+    booking.refresh_from_db()
+    assert booking.status == Status.CONFIRMED
+
+
+def test_invalid_confirmed_change_preserves_existing_booking(booking_context, make_booking):
+    booking = make_booking()
+    previous = Booking.all_objects.filter(pk=booking.pk).values().get()
+    with patch("apps.bookings.services.updating.send_booking_emails") as send_email:
+        with pytest.raises(ValidationError):
+            update_booking(
+                user=booking_context.tenant, booking_id=booking.pk,
+                changes={"adults": 4, "end_date": booking.end_date + timedelta(days=1)},
+            )
+        send_email.assert_called_once()
+    current = Booking.all_objects.filter(pk=booking.pk).values().get()
+    assert current == previous
+
+
+def test_completed_booking_cannot_be_edited(booking_context, make_booking):
+    booking = make_booking(status=Status.DRAFT)
+    Booking.all_objects.filter(pk=booking.pk).update(status=Status.COMPLETED)
+    with pytest.raises(ValidationError):
+        update_booking(
+            user=booking_context.tenant, booking_id=booking.pk,
+            changes={"description": "Changed."},
+        )
+    booking.refresh_from_db()
+    assert booking.status == Status.COMPLETED
+    assert booking.description == ""
+
+
+def test_editing_draft_does_not_submit_it(booking_context, make_booking):
+    booking = make_booking(status=Status.DRAFT)
+    update_booking(
+        user=booking_context.tenant, booking_id=booking.pk,
+        changes={"description": "Draft updated."},
+    )
+    booking.refresh_from_db()
+    assert booking.status == Status.DRAFT
+    assert booking.description == "Draft updated."
+    assert booking.review_deadline is None
+
+
+@pytest.mark.parametrize("initial_status", [Status.DRAFT, Status.CANCELLED])
+@pytest.mark.parametrize("instant_booking", [True, False])
+def test_resubmission_uses_normal_booking_rules(
+    booking_context, make_booking, initial_status, instant_booking,
+):
+    listing = booking_context.listing
+    listing.instant_booking_enabled = instant_booking
+    listing.save(update_fields=["instant_booking_enabled"])
+    booking = make_booking(status=Status.DRAFT)
+    Booking.all_objects.filter(pk=booking.pk).update(status=initial_status)
+    update_booking(
+        user=booking_context.tenant, booking_id=booking.pk,
+        changes={"status": Status.PENDING},
+    )
+    booking.refresh_from_db()
+    expected = Status.CONFIRMED if instant_booking else Status.PENDING
+    assert booking.status == expected
+    assert booking.total_price == Decimal("150.00")
+    if instant_booking:
+        assert booking.review_deadline is None
+    else:
+        assert booking.review_deadline is not None
