@@ -1,5 +1,7 @@
 """Отмена, завершение, мягкое удаление и восстановление бронирований."""
 
+from django.db.models import Q
+
 from rest_framework.generics import DestroyAPIView, GenericAPIView
 from rest_framework.response import Response
 
@@ -26,7 +28,14 @@ class BookingOperationView(ServiceOperationMixin, GenericAPIView):
         return Booking.objects.filter(user=self.request.user)
 
 class BookingCancelView(BookingOperationView):
-    """Отменить собственное бронирование."""
+    """Отменить бронь от имени арендатора или владельца объявления."""
+
+    def get_queryset(self):
+        """Разрешить доступ арендатору и владельцу объявления."""
+        return Booking.objects.filter(
+            Q(user=self.request.user)
+            | Q(listing__user=self.request.user)
+        )
 
     def post(self, request, *args, **kwargs):
         """Выполнить отмену и вернуть актуальное состояние брони."""

@@ -1,4 +1,6 @@
-"""Отмена бронирования арендатором."""
+"""Отмена бронирования арендатором или владельцем объявления."""
+
+from datetime import datetime
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -14,13 +16,16 @@ from .state import lock_booking
 
 @transaction.atomic
 def cancel_booking(*, user, booking_id):
-    """Отменить собственную бронь с проверкой статуса и срока отмены."""
+    """Отменить бронь с учётом роли пользователя и срока отмены."""
     user = lock_active_user(user=user)
     listing, booking = lock_booking(booking_id)
 
-    if booking.user_id != user.pk:
+    is_tenant = booking.user_id == user.pk
+    is_owner = listing.user_id == user.pk
+
+    if not (is_tenant or is_owner):
         raise PermissionDenied(
-            _("You can only cancel your own booking.")
+            _("Only the tenant or listing owner can cancel this booking.")
         )
 
     if booking.deleted_at is not None:
@@ -32,17 +37,32 @@ def cancel_booking(*, user, booking_id):
     if booking.status == Status.CANCELLED:
         return booking
 
-    if booking.status not in (Status.PENDING, Status.CONFIRMED):
-        raise ValidationError(
-            _("Only pending or confirmed bookings can be cancelled.")
-        )
-
     now = timezone.now()
 
-    validate_confirmed_change_deadline(listing, booking, now=now)
+    if is_tenant:
+        if booking.status not in (Status.PENDING, Status.CONFIRMED):
+            raise ValidationError(
+                _("Only pending or confirmed bookings can be cancelled.")
+            )
+        validate_confirmed_change_deadline(listing, booking, now=now)
+        reason = DecisionReason.USER_CANCELLED
+    else:
+        if booking.status != Status.CONFIRMED:
+            raise ValidationError(
+                _("The listing owner can only cancel confirmed bookings.")
+            )
+        check_in = timezone.make_aware(
+            datetime.combine(booking.start_date, listing.check_in_time),
+            timezone.get_default_timezone(),
+        )
+        if now >= check_in:
+            raise ValidationError(
+                _("The booking cannot be cancelled after check-in has started.")
+            )
+        reason = DecisionReason.OWNER_CANCELLED
 
     booking.status = Status.CANCELLED
-    booking.decision_reason = DecisionReason.USER_CANCELLED
+    booking.decision_reason = reason
     booking.decided_at = now
     booking.review_deadline = None
 

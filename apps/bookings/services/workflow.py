@@ -8,6 +8,7 @@ from ..utils.variables import OWNER_REVIEW_TIMEOUT
 from .dates import validate_dates
 from .rules import listing_is_available, stay_rejection_reason
 from .state import reject_overlapping_requests
+from .exceptions import PriceConfirmationRequired
 
 def save_inactive_booking(booking):
     """Сохранить черновик или отменённую заявку без повторной подачи."""
@@ -19,7 +20,7 @@ def save_inactive_booking(booking):
     return booking
 
 
-def save_booking_result(listing, booking, *, keep_confirmed=False):
+def save_booking_result(listing, booking, *, keep_confirmed=False, accepted_total_price=None,):
     """Вызвать внутри транзакции после блокировки объявления."""
     validate_dates(booking.start_date, booking.end_date)
 
@@ -36,6 +37,7 @@ def save_booking_result(listing, booking, *, keep_confirmed=False):
             "listing": _("The listing is unavailable or has not been configured."),
         })
 
+    previous_total_price = booking.total_price
     booking.total_price = (
         listing.price_per_night
         * (booking.end_date - booking.start_date).days
@@ -47,6 +49,17 @@ def save_booking_result(listing, booking, *, keep_confirmed=False):
 
     if keep_confirmed and reason:
         raise ValidationError({"non_field_errors": DecisionReason(reason).label,})
+
+    # Согласие должно относиться к сумме, рассчитанной под блокировками.
+    if (
+        keep_confirmed
+        and booking.total_price != previous_total_price
+        and accepted_total_price != booking.total_price
+    ):
+        raise PriceConfirmationRequired(
+            current_total_price=previous_total_price,
+            proposed_total_price=booking.total_price,
+        )
 
     now = timezone.now()
 

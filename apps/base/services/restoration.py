@@ -11,6 +11,7 @@ from apps.listings.models import Listing, ListingFile
 from apps.listings.utils.choices import ListingStatus
 from apps.listings.utils.variables import MAX_FILES_PER_LISTING
 from apps.reviews.models import Review
+from apps.reviews.validators import validate_review_period
 from apps.users.models import User
 
 from .access import lock_active_user, require_superuser
@@ -208,6 +209,9 @@ def restore_object(*, obj, actor, warnings=None):
             raise ValidationError(
                 _("Reviews can only be restored for completed bookings.")
             )
+
+        if not actor.is_superuser:
+            validate_review_period(booking)
 
     else:
         raise TypeError(

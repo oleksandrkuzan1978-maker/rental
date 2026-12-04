@@ -1,4 +1,4 @@
-"""Интеграционные тесты правил создания и редактирования отзывов."""
+"""Интеграционные тесты создания, редактирования и восстановления отзывов."""
 
 from datetime import timedelta
 from types import SimpleNamespace
@@ -11,7 +11,7 @@ from apps.bookings.models import Booking
 from apps.bookings.utils.choices import Status
 from apps.listings.models import Listing
 from apps.listings.utils.choices import Types
-from apps.reviews import services
+from apps.reviews import services, validators
 from apps.reviews.models import Review
 from apps.reviews.variables import REVIEW_CREATION_PERIOD
 from apps.users.models import User
@@ -155,7 +155,7 @@ def test_review_period_boundary(review_context, monkeypatch, operation, offset, 
         )
         before = Review.all_objects.filter(pk=review.pk).values().get()
     check_time = context.booking.decided_at + REVIEW_CREATION_PERIOD + offset
-    monkeypatch.setattr(services.timezone, "now", lambda: check_time)
+    monkeypatch.setattr(validators.timezone, "now", lambda: check_time)
 
     def perform():
         if operation == "create":
@@ -181,3 +181,60 @@ def test_review_period_boundary(review_context, monkeypatch, operation, offset, 
             assert not Review.all_objects.filter(booking=context.booking).exists()
         else:
             assert Review.all_objects.filter(pk=review.pk).values().get() == before
+
+
+@pytest.mark.parametrize("offset,allowed", [
+    (timedelta(microseconds=-1), True),
+    (timedelta(0), True),
+    (timedelta(microseconds=1), False),
+])
+def test_restore_review_period_boundary(review_context, monkeypatch, offset, allowed):
+    """Восстановление учитывает первоначальный срок, а не дату удаления."""
+    context = review_context
+    review = services.create_review(
+        user=context.tenant, booking_id=context.booking.pk, rating=5,
+    )
+    review.soft_delete(actor=context.tenant)
+    before = Review.all_objects.filter(pk=review.pk).values().get()
+    check_time = context.booking.decided_at + REVIEW_CREATION_PERIOD + offset
+    monkeypatch.setattr(validators.timezone, "now", lambda: check_time)
+
+    if allowed:
+        restored = review.restore(actor=context.tenant)
+        assert restored.deleted_at is None
+    else:
+        with pytest.raises(ValidationError):
+            review.restore(actor=context.tenant)
+        assert Review.all_objects.filter(pk=review.pk).values().get() == before
+
+
+def test_superuser_can_restore_expired_review(review_context, monkeypatch):
+    """Суперпользователь восстанавливает отзыв после истечения срока."""
+    context = review_context
+    review = services.create_review(
+        user=context.tenant, booking_id=context.booking.pk, rating=5,
+    )
+    admin = User.objects.create_superuser(
+        name="Admin", email="admin@example.com", password="TestPassword123!",
+    )
+    review.soft_delete(actor=admin)
+    check_time = context.booking.decided_at + REVIEW_CREATION_PERIOD + timedelta(days=1)
+    monkeypatch.setattr(validators.timezone, "now", lambda: check_time)
+    with pytest.raises(PermissionDenied):
+        review.restore(actor=context.tenant)
+    restored = review.restore(actor=admin)
+    assert restored.deleted_at is None
+    assert restored.restore_requires_superuser is False
+
+
+def test_review_can_be_deleted_after_period(review_context, monkeypatch):
+    """Истечение срока не запрещает автору удалить свой отзыв."""
+    context = review_context
+    review = services.create_review(
+        user=context.tenant, booking_id=context.booking.pk, rating=5,
+    )
+    check_time = context.booking.decided_at + REVIEW_CREATION_PERIOD + timedelta(days=1)
+    monkeypatch.setattr(validators.timezone, "now", lambda: check_time)
+    review.soft_delete(actor=context.tenant)
+    review.refresh_from_db()
+    assert review.deleted_at == check_time

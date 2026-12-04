@@ -22,3 +22,9 @@ EDITABLE_BOOKING_FIELDS = (
     "show_phone",
     "show_email",
 )
+
+BOOKING_INFORMATION_FIELDS = (
+    "description",
+    "show_phone",
+    "show_email",
+)

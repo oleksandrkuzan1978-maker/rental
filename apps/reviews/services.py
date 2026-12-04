@@ -2,7 +2,6 @@
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.base.services.access import lock_active_user
@@ -10,7 +9,7 @@ from apps.bookings.models import Booking
 from apps.bookings.utils.choices import Status
 
 from .models import Review
-from .variables import REVIEW_CREATION_PERIOD
+from .validators import validate_review_period
 
 
 def is_booking_tenant(*, user, booking):
@@ -35,15 +34,7 @@ def _validate_review_booking(*, user, booking):
             _("Only completed bookings can be reviewed.")
         )
 
-    if booking.decided_at is None:
-        raise ValidationError(
-            _("The booking completion time is not recorded.")
-        )
-
-    if timezone.now() > booking.decided_at + REVIEW_CREATION_PERIOD:
-        raise ValidationError(
-            _("The period for creating or editing a review has expired.")
-        )
+    validate_review_period(booking)
 
 
 @transaction.atomic

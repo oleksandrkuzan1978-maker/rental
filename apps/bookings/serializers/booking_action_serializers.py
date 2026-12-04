@@ -6,29 +6,46 @@ from rest_framework.serializers import as_serializer_error
 
 from ..models import Booking
 from ..services import update_booking
+from ..services.exceptions import PriceConfirmationRequired
 from ..utils.choices import Status
 from ..utils.variables import EDITABLE_BOOKING_FIELDS
 from .booking_serializers import BookingSerializer
 
 
 class BookingUpdateSerializer(serializers.ModelSerializer):
+    accepted_total_price = serializers.DecimalField(
+        max_digits=Booking._meta.get_field("total_price").max_digits,
+        decimal_places=Booking._meta.get_field("total_price").decimal_places,
+        required=False,
+        write_only=True,
+    )
+
     status = serializers.ChoiceField(
         choices=(Status.DRAFT, Status.PENDING), required=False,
     )
 
     class Meta:
         model = Booking
-        fields = (*EDITABLE_BOOKING_FIELDS, "status")
+        fields = (*EDITABLE_BOOKING_FIELDS, "status", "accepted_total_price")
 
     def update(self, instance, validated_data):
+        accepted_total_price = validated_data.pop("accepted_total_price", None)
         try:
             return update_booking(
                 user=self.context["request"].user,
                 booking_id=instance.pk,
                 changes=validated_data,
+                accepted_total_price=accepted_total_price,
             )
         except Booking.DoesNotExist as error:
             raise Http404("Booking not found.") from error
+        except PriceConfirmationRequired as error:
+            raise serializers.ValidationError({
+                "code": "price_confirmation_required",
+                "detail": error.messages[0],
+                "current_total_price": format(error.current_total_price, ".2f"),
+                "proposed_total_price": format(error.proposed_total_price, ".2f"),
+            }) from error
         except DjangoValidationError as error:
             raise serializers.ValidationError(
                 as_serializer_error(error)

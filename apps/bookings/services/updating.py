@@ -7,13 +7,17 @@ from django.utils.translation import gettext_lazy as _
 from apps.base.services.access import lock_active_user
 from ..utils.choices import Status
 from ..utils.notifications import send_booking_emails
-from ..utils.variables import EDITABLE_BOOKING_FIELDS
+from ..utils.variables import (
+    BOOKING_INFORMATION_FIELDS,
+    EDITABLE_BOOKING_FIELDS,
+)
 from .dates import validate_confirmed_change_deadline
+from .exceptions import PriceConfirmationRequired
 from .state import lock_booking
 from .workflow import save_booking_result, save_inactive_booking
 
 
-def update_booking(*, user, booking_id, changes):
+def update_booking(*, user, booking_id, changes, accepted_total_price=None):
     """Изменить заявку; при отказе сохранить прежнюю подтверждённую бронь."""
     was_confirmed = False
     changes = dict(changes)
@@ -42,19 +46,35 @@ def update_booking(*, user, booking_id, changes):
             # Проверка по прежним датам до применения изменений.
             validate_confirmed_change_deadline(listing, booking)
 
-            changed = any(
-                getattr(booking, field) != value
+            changed_fields = {
+                field
                 for field, value in changes.items()
-            )
+                if getattr(booking, field) != value
+            }
+
             status_requested = (
                 requested_status is not None
                 and requested_status != booking.status
             )
-            if not changed and not status_requested:
+
+            if not changed_fields and not status_requested:
                 return booking
 
-            for field, value in changes.items():
-                setattr(booking, field, value)
+            for field in changed_fields:
+                setattr(booking, field, changes[field])
+
+            # Комментарий и контакты не изменяют подтверждённые условия.
+            if (
+                was_confirmed
+                and not status_requested
+                and changed_fields.issubset(BOOKING_INFORMATION_FIELDS)
+            ):
+                booking.full_clean()
+                booking._notify_booking_update = True
+                booking.save(
+                    update_fields=[*sorted(changed_fields), "updated_at"],
+                )
+                return booking
 
             if requested_status == Status.DRAFT:
                 booking.status = Status.DRAFT
@@ -78,7 +98,12 @@ def update_booking(*, user, booking_id, changes):
             booking._notify_booking_update = True
             return save_booking_result(
                 listing, booking, keep_confirmed=was_confirmed,
+                accepted_total_price=accepted_total_price,
             )
+
+    except PriceConfirmationRequired:
+        # Запрос согласия не является отказом и не требует письма.
+        raise
 
     except ValidationError as error:
         # В текущей конфигурации без ATOMIC_REQUESTS транзакция уже откатилась.

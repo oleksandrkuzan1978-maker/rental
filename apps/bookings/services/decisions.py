@@ -1,4 +1,5 @@
 """Решение владельца и автоматический отказ по истечении срока."""
+from functools import partial
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -13,6 +14,7 @@ from .state import (
     set_decision,
 )
 from apps.base.services.access import lock_active_user
+from ..utils.notifications import send_booking_emails
 
 # Здесь собраны операции над уже созданной заявкой.
 # Обработка дедлайна использует те же блокировки
@@ -164,20 +166,29 @@ def complete_booking(*, booking_id, user=None):
 
     now = timezone.now()
 
-    if user is None:
-        local_now = timezone.localtime(
-            now,
-            timezone.get_default_timezone(),
+    now = timezone.now()
+    local_now = timezone.localtime(
+        now,
+        timezone.get_default_timezone(),
+    )
+
+    current_moment = (local_now.date(), local_now.time())
+    arrival = (booking.start_date, listing.check_in_time)
+    departure = (booking.end_date, listing.check_out_time)
+
+    if user is not None and current_moment < arrival:
+        raise ValidationError(
+            _("The booking cannot be completed before check-in.")
         )
 
-        if (
-            booking.end_date,
-            listing.check_out_time,
-        ) > (
-            local_now.date(),
-            local_now.time(),
-        ):
-            return booking
+    # Автоматическое завершение разрешено только после времени выезда.
+    if user is None and current_moment < departure:
+        return booking
+
+    completed_early = (
+        user is not None
+        and current_moment < departure
+    )
 
     booking.status = Status.COMPLETED
     booking.decided_at = now
@@ -187,5 +198,29 @@ def complete_booking(*, booking_id, user=None):
         "decided_at",
         "updated_at",
     ])
+    if completed_early:
+        body = (
+            f"Booking: {booking.pk}\n"
+            f"Listing: {listing.title}\n"
+            "The listing owner has completed your booking early.\n"
+            f"Completed at: {local_now:%d.%m.%Y %H:%M %Z}\n"
+            f"Scheduled check-out: "
+            f"{booking.end_date:%d.%m.%Y} "
+            f"{listing.check_out_time:%H:%M}\n"
+            "Status: Completed\n"
+        )
+
+        transaction.on_commit(
+            partial(
+                send_booking_emails,
+                booking_id=booking.pk,
+                subject="Your booking was completed early",
+                body=body,
+                recipients=(booking.user.email,),
+            ),
+            using=booking._state.db,
+            robust=True,
+        )
 
     return booking
+

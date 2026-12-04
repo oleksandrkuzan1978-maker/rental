@@ -13,6 +13,7 @@ from apps.bookings.models import Booking
 from apps.bookings.services import dates
 from apps.bookings.services.creation import create_booking
 from apps.bookings.services.updating import update_booking
+from apps.bookings.services.exceptions import PriceConfirmationRequired
 from apps.bookings.utils.choices import DecisionReason, Status
 from apps.bookings.utils.variables import CANCELLATION_NOTICE, OWNER_REVIEW_TIMEOUT
 from apps.listings.models import City, Listing, State
@@ -359,3 +360,72 @@ def test_resubmission_uses_normal_booking_rules(
         assert booking.review_deadline is None
     else:
         assert booking.review_deadline is not None
+
+
+@pytest.mark.parametrize("accepted", [None, Decimal("199.00")])
+def test_price_change_requires_exact_consent(booking_context, make_booking, accepted):
+    """Без точного согласия сохранить прежнюю бронь и не отправлять отказ."""
+    booking = make_booking()
+    before = Booking.all_objects.filter(pk=booking.pk).values().get()
+    with patch("apps.bookings.services.updating.send_booking_emails") as notify:
+        with pytest.raises(PriceConfirmationRequired) as error:
+            update_booking(
+                user=booking_context.tenant, booking_id=booking.pk,
+                changes={"end_date": booking.end_date + timedelta(days=1)},
+                accepted_total_price=accepted,
+            )
+    assert error.value.current_total_price == Decimal("150.00")
+    assert error.value.proposed_total_price == Decimal("200.00")
+    assert Booking.all_objects.filter(pk=booking.pk).values().get() == before
+    notify.assert_not_called()
+
+
+def test_price_consent_api_round_trip(booking_context, make_booking, settings):
+    """API запрашивает согласие, проверяет свежую цену и сохраняет результат."""
+    from django.urls import reverse
+    from rest_framework.test import APIClient
+
+    settings.REST_FRAMEWORK = {**settings.REST_FRAMEWORK, "DEFAULT_THROTTLE_CLASSES": []}
+    booking = make_booking()
+    client = APIClient()
+    client.force_authenticate(booking_context.tenant)
+    url = reverse("booking_update", kwargs={"pk": booking.pk})
+    payload = {"end_date": str(booking.end_date + timedelta(days=1))}
+    response = client.patch(url, payload, format="json")
+    assert response.status_code == 400
+    assert response.data["code"] == "price_confirmation_required"
+    assert response.data["proposed_total_price"] == "200.00"
+    booking.refresh_from_db()
+    assert booking.total_price == Decimal("150.00")
+
+    booking_context.listing.price_per_night = Decimal("60.00")
+    booking_context.listing.save(update_fields=["price_per_night"])
+    payload["accepted_total_price"] = "200.00"
+    response = client.patch(url, payload, format="json")
+    assert response.status_code == 400
+    assert response.data["proposed_total_price"] == "240.00"
+
+    payload["accepted_total_price"] = "240.00"
+    response = client.patch(url, payload, format="json")
+    assert response.status_code == 200
+    assert response.data["total_price"] == "240.00"
+    assert "accepted_total_price" not in response.data
+    booking.refresh_from_db()
+    assert booking.status == Status.CONFIRMED
+
+
+def test_information_update_preserves_confirmed_price(booking_context, make_booking):
+    """Комментарий и контакты не требуют согласия и не меняют цену."""
+    booking = make_booking()
+    decided_at = booking.decided_at
+    booking_context.listing.price_per_night = Decimal("90.00")
+    booking_context.listing.save(update_fields=["price_per_night"])
+    update_booking(
+        user=booking_context.tenant, booking_id=booking.pk,
+        changes={"description": "Updated comment", "show_phone": False},
+    )
+    booking.refresh_from_db()
+    assert booking.total_price == Decimal("150.00")
+    assert booking.decided_at == decided_at
+    assert booking.description == "Updated comment"
+    assert booking.show_phone is False

@@ -27,20 +27,6 @@ class Review(UUIDModel, TimeStampModel, SoftDeleteModel):
         db_table = 'reviews'
         constraints = [models.CheckConstraint(condition=Q(rating__gte=1, rating__lte=5)
                                               , name='reviews_rating_1_and_5')]
-        ordering = ['-rating']
+        ordering = ["-created_at", "pk"]
         verbose_name = _('Review')
         verbose_name_plural = _('Reviews')
-
-    # Возможно, стоит убрать этот clean отсюда. Создание отзывов будет идти только через API (вьюшки)
-    # def clean(self):
-    #     """Проверить возможность создания отзыва."""
-    #     super().clean()
-    #     try:
-    #         booking = self.booking
-    #     except Booking.DoesNotExist:
-    #         return
-    #
-    #     if booking.status != Booking.Status.COMPLETED:
-    #         raise ValidationError(_('Only completed bookings can be reviewed.'))
-    #     if booking.end_date >= timezone.localdate():
-    #         raise ValidationError(_('A review can only be submitted after the booking ends.'))
