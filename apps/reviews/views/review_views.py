@@ -55,6 +55,8 @@ class ReviewDetailView(RetrieveAPIView):
     filter_backends = []
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Review.objects.none()
         return (
             Review.objects
             .filter(
@@ -77,4 +79,6 @@ class ReviewUpdateView(UpdateAPIView):
 
     def get_queryset(self):
         """Разрешить редактирование собственных неудалённых отзывов."""
+        if getattr(self, "swagger_fake_view", False):
+            return Review.objects.none()
         return Review.objects.filter(booking__user=self.request.user)

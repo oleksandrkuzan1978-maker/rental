@@ -26,6 +26,8 @@ class ListingFileDeleteView(SoftDeleteMixin, DestroyAPIView):
 
     def get_queryset(self):
         """Разрешить доступ к неудалённым вложениям своих объявлений."""
+        if getattr(self, "swagger_fake_view", False):
+            return ListingFile.objects.none()
         return ListingFile.objects.filter(
             listing__user=self.request.user,
         )
@@ -42,6 +44,8 @@ class ListingFileRestoreView(RestoreMixin, GenericAPIView):
 
     def get_queryset(self):
         """Разрешить доступ к удалённым вложениям своих объявлений."""
+        if getattr(self, "swagger_fake_view", False):
+            return ListingFile.objects.none()
         return ListingFile.deleted_objects.filter(
             listing__user=self.request.user,
         )

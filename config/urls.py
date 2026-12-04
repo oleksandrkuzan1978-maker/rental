@@ -2,11 +2,32 @@
 
 from django.contrib import admin
 from django.urls import path, include
+from drf_yasg import openapi
+from drf_yasg.views import get_schema_view
+from rest_framework.permissions import AllowAny
 from apps.base.index import index
+
+schema_view = get_schema_view(
+    openapi.Info(
+        title="Rental API",
+        default_version="v1",
+        description=(
+            "API for short-term property rentals. "
+            "Provides user registration and authentication, "
+            "listing search and management, file uploads, "
+            "booking management, reviews and search statistics."
+        ),
+    ),
+    public=True,
+    permission_classes=[AllowAny],
+)
 
 urlpatterns = [
     path('', index, name='index'),
     path('admin/', admin.site.urls),
+
+    path("swagger/", schema_view.with_ui("swagger", cache_timeout=0), name="schema-swagger-ui",),
+    path("redoc/", schema_view.with_ui("redoc", cache_timeout=0), name="schema-redoc",),
 
     path('api/v1/auth/', include('apps.rental_auth.urls')),
     path('api/v1/users/', include('apps.users.urls')),

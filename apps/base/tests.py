@@ -101,7 +101,8 @@ def resource(request, api_data, settings, tmp_path):
 
     else:
         api_data.booking.status = Status.COMPLETED
-        api_data.booking.save(update_fields=["status"])
+        api_data.booking.decided_at = timezone.now()
+        api_data.booking.save(update_fields=["status", "decided_at"])
 
         obj = Review.objects.create(
             booking=api_data.booking,

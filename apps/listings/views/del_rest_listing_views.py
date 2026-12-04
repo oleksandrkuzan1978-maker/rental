@@ -29,6 +29,8 @@ class ListingDeleteView(SoftDeleteMixin, DestroyAPIView):
 
     def get_queryset(self):
         """Ограничить выборку собственными неудалёнными объявлениями."""
+        if getattr(self, "swagger_fake_view", False):
+            return Listing.objects.none()
         return Listing.objects.filter(user=self.request.user)
 
 
@@ -42,6 +44,8 @@ class ListingRestoreView(ServiceOperationMixin, GenericAPIView):
 
     def get_queryset(self):
         """Ограничить выборку собственными удалёнными объявлениями."""
+        if getattr(self, "swagger_fake_view", False):
+            return Listing.objects.none()
         return Listing.deleted_objects.filter(user=self.request.user)
 
     def post(self, request, *args, **kwargs):

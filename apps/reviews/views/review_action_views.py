@@ -21,6 +21,8 @@ class ReviewDeleteView(SoftDeleteMixin, DestroyAPIView):
 
     def get_queryset(self):
         """Выбрать собственные неудалённые отзывы."""
+        if getattr(self, "swagger_fake_view", False):
+            return Review.objects.none()
         return Review.objects.filter(booking__user=self.request.user)
 
 
@@ -35,6 +37,8 @@ class ReviewRestoreView(RestoreMixin, GenericAPIView):
 
     def get_queryset(self):
         """Выбрать собственные удалённые отзывы."""
+        if getattr(self, "swagger_fake_view", False):
+            return Review.objects.none()
         return Review.deleted_objects.filter(
             booking__user=self.request.user,
         )

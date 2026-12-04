@@ -43,6 +43,8 @@ class BookingDetailView(RetrieveAPIView):
     def get_queryset(self):
         """Доступ к заявке на бронь разрешён, если пользователь
         является арендатором заявки либо владельцем объявления"""
+        if getattr(self, "swagger_fake_view", False):
+            return Booking.objects.none()
         return (Booking.objects.all().select_related('user')
                 .filter(Q(user=self.request.user)
                         | (Q(listing__user=self.request.user)
@@ -59,6 +61,8 @@ class BookingDecisionView(ServiceOperationMixin, GenericAPIView):
 
     def get_queryset(self):
         """Разрешить доступ к заявкам на собственные объявления."""
+        if getattr(self, "swagger_fake_view", False):
+            return Booking.objects.none()
         return Booking.objects.filter(
             listing__user=self.request.user,
         ).exclude(status=Status.DRAFT)
@@ -88,6 +92,8 @@ class BookingUpdateView(UpdateAPIView):
     throttle_scope = "booking_hour"
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Booking.objects.none()
         return Booking.objects.all().filter(user=self.request.user)
 
 

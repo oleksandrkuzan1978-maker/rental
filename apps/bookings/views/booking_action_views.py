@@ -25,6 +25,8 @@ class BookingOperationView(ServiceOperationMixin, GenericAPIView):
 
     def get_queryset(self):
         """Выбрать собственные неудалённые бронирования."""
+        if getattr(self, "swagger_fake_view", False):
+            return Booking.objects.none()
         return Booking.objects.filter(user=self.request.user)
 
 class BookingCancelView(BookingOperationView):
@@ -32,6 +34,8 @@ class BookingCancelView(BookingOperationView):
 
     def get_queryset(self):
         """Разрешить доступ арендатору и владельцу объявления."""
+        if getattr(self, "swagger_fake_view", False):
+            return Booking.objects.none()
         return Booking.objects.filter(
             Q(user=self.request.user)
             | Q(listing__user=self.request.user)
@@ -51,6 +55,8 @@ class BookingCompleteView(BookingOperationView):
 
     def get_queryset(self):
         """Выбрать бронирования своих объявлений."""
+        if getattr(self, "swagger_fake_view", False):
+            return Booking.objects.none()
         return Booking.objects.filter(listing__user=self.request.user,)
 
     def post(self, request, *args, **kwargs):
@@ -71,4 +77,6 @@ class BookingRestoreView(RestoreMixin, BookingOperationView):
 
     def get_queryset(self):
         """Выбрать собственные мягко удалённые бронирования."""
+        if getattr(self, "swagger_fake_view", False):
+            return Booking.objects.none()
         return Booking.deleted_objects.filter(user=self.request.user)

@@ -65,6 +65,8 @@ class ListingUpdateView(RetrieveUpdateAPIView):
 
     def get_queryset(self):
         """Ограничить доступ объявлениями текущего пользователя."""
+        if getattr(self, "swagger_fake_view", False):
+            return Listing.objects.none()
         return (
             Listing.objects
             .filter(user=self.request.user)

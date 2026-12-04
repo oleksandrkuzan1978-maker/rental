@@ -40,6 +40,7 @@ INSTALLED_APPS = [
 
     'rest_framework',
     'django_filters',
+    'drf_yasg',
 
     'apps.base.apps.BaseConfig',
     'apps.users.apps.UsersConfig',
@@ -101,6 +102,18 @@ SIMPLE_JWT = {
     'BLACKLIST_AFTER_ROTATION': True,
     'UPDATE_LAST_LOGIN': True,
     'CHECK_REVOKE_TOKEN': True, # Если юзер поменял пароль, то старый токен будет не действителен
+}
+
+SWAGGER_SETTINGS = {
+    "USE_SESSION_AUTH": False,
+    "SECURITY_DEFINITIONS": {
+        "Bearer": {
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header",
+            "description": "Enter: Bearer <access_token>",
+        },
+    },
 }
 
 ROOT_URLCONF = 'config.urls'
