@@ -1,4 +1,6 @@
 import logging
+from time import perf_counter
+
 logger = logging.getLogger('http')
 
 class RequestLoggingMiddleware:
@@ -19,19 +21,36 @@ class RequestLoggingMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        """Обрабатывает HTTP-запрос и логирует полученный ответ.
-               Args:
-                   request: Объект HTTP-запроса Django.
-               Returns:
-                   HttpResponse: Ответ, сформированный Django после обработки
-                       запроса."""
+        """Записать результат запроса и время его обработки."""
+        started = perf_counter()
         response = self.get_response(request)
+        duration_ms = (perf_counter() - started) * 1000
 
-        logger.info('%s %s %s',
-                    request.method,
-                    request.path,
-                    response.status_code)
+        if response.status_code >= 500:
+            level = logging.ERROR
+        elif response.status_code >= 400:
+            level = logging.WARNING
+        else:
+            level = logging.INFO
+
+        user_id = getattr(
+            getattr(request, "user", None),
+            "pk",
+            None,
+        )
+
+        logger.log(
+            level,
+            "method=%s path=%r status=%s duration_ms=%.2f user_id=%s",
+            request.method,
+            request.path,
+            response.status_code,
+            duration_ms,
+            user_id,
+        )
+
         return response
+
 
 # Что здесь происходит?
 # 1. Django передаёт HTTP-запрос в middleware.

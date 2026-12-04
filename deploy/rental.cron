@@ -1,0 +1,8 @@
+SHELL=/bin/sh
+PATH=/usr/local/bin:/usr/bin:/bin
+
+# Обработка просроченных и завершившихся бронирований — каждую минуту.
+* * * * * ubuntu (cd /home/ubuntu/rental && /usr/bin/flock -n /home/ubuntu/rental/.bookings.lock /home/ubuntu/rental/.venv/bin/python manage.py expire_bookings) 2>&1 | /usr/bin/logger -t rental-bookings
+
+# Очистка истёкших токенов — ежедневно в 03:15.
+15 3 * * * ubuntu (cd /home/ubuntu/rental && /usr/bin/flock -n /home/ubuntu/rental/.tokens.lock /home/ubuntu/rental/.venv/bin/python manage.py flushexpiredtokens) 2>&1 | /usr/bin/logger -t rental-tokens

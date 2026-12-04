@@ -1,4 +1,6 @@
 """Автоматическое отклонение просроченных заявок."""
+import logging
+
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError
 from django.utils import timezone
@@ -7,6 +9,8 @@ from apps.bookings.models import Booking
 from apps.bookings.services import expire_booking, complete_booking
 from apps.bookings.utils.choices import Status
 from apps.bookings.utils.variables import MAINTENANCE_BATCH_SIZE
+
+logger = logging.getLogger(__name__)
 
 # Для автоматического запуска команды надо в Планировщике заданий Windows создать задачу.
 # Для ручного запуска можно командную строку: python manage.py expire_bookings
@@ -37,6 +41,9 @@ class Command(BaseCommand):
 
             except DatabaseError as error:
                 errors += 1
+
+                logger.exception("Failed to expire booking: booking_id=%s",booking_id,)
+
                 self.stderr.write(f"Failed to process booking {booking_id}: {error}")
         today = timezone.localdate(
             timezone.now(),
@@ -61,6 +68,9 @@ class Command(BaseCommand):
 
             except DatabaseError as error:
                 errors += 1
+
+                logger.exception("Failed to complete booking: booking_id=%s",booking_id,)
+
                 self.stderr.write(
                     f"Failed to complete booking {booking_id}: {error}"
                 )

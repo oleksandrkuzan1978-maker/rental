@@ -1,4 +1,5 @@
 """Уведомления о создании заявки и изменении её статуса."""
+import logging
 from functools import partial
 
 from django.db import transaction
@@ -9,6 +10,8 @@ from django.utils import timezone
 from .models import Booking
 from .utils.choices import Status
 from .utils.notifications import send_booking_emails
+
+logger = logging.getLogger(__name__)
 
 @receiver(pre_save, sender=Booking, dispatch_uid="bookings.remember_status_for_email",)
 def remember_status(sender, instance, using, raw=False, update_fields=None, **kwargs):
@@ -35,6 +38,28 @@ def schedule_status_email(sender, instance, created, using, raw=False, **kwargs)
     edited = instance.__dict__.pop("_notify_booking_update", False)
     if not created and not status_changed and not edited:
         return
+
+    event = (
+        "created"
+        if created
+        else "updated"
+        if edited
+        else "status_changed"
+    )
+
+    transaction.on_commit(
+        partial(
+            logger.info,
+            "Booking event=%s booking_id=%s user_id=%s status=%s reason=%s",
+            event,
+            instance.pk,
+            instance.user_id,
+            instance.status,
+            instance.decision_reason,
+        ),
+        using=using,
+        robust=True,
+    )
 
     if instance.status not in (
         Status.PENDING,

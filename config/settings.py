@@ -53,6 +53,8 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'logs.middleware.RequestLoggingMiddleware',
+
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -60,8 +62,6 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    # Подключение middleware settings.py
-    'logs.middleware.RequestLoggingMiddleware'
 ]
 
 REST_FRAMEWORK = {'DEFAULT_FILTER_BACKENDS': ('django_filters.rest_framework.DjangoFilterBackend',
@@ -221,93 +221,147 @@ MAILERS = {
 #
 # DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL")
 
+LOG_LEVEL = env("LOG_LEVEL", default="INFO").upper()
+LOG_TO_FILE = env.bool("LOG_TO_FILE", default=DEBUG)
+SQL_LOGGING = env.bool("SQL_LOGGING", default=False)
+
 LOGS_DIR = BASE_DIR / 'logs'
-LOGS_DIR.mkdir(exist_ok=True)
+
+if LOG_TO_FILE:
+    LOGS_DIR.mkdir(exist_ok=True)
+
 
 http_request_log = {
-            'handlers': ['http_request_file'],
-            'level': 'DEBUG',
-            'propagate': False,
-        }
-request_file_log = {'level': 'DEBUG',
-            'class': 'logging.handlers.RotatingFileHandler',
-            'formatter': 'sql',
-            'maxBytes': 1024 * 1024 * 3,
-            'backupCount': 3, # хранить до 5 резервных файлов.
-            'encoding': 'utf8',}
+    'handlers': ['http_request_file'],
+    'level': 'DEBUG',
+    'propagate': False,
+}
+
+
+request_file_log = {
+    'level': 'DEBUG',
+    'class': 'logging.handlers.RotatingFileHandler',
+    'formatter': 'file',
+    'maxBytes': 1024 * 1024 * 3,
+    'backupCount': 3,
+    'encoding': 'utf8',
+    "delay": True,
+}
+
 
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
 
     'formatters': {
-'colored': {
-        '()': 'colorlog.ColoredFormatter',
-    'format': '{log_color} {levelname}: [{asctime}] - {message}',
-    'style': '{',
-    'datefmt': '%H:%M:%S',
 
-        'log_colors': {
-            'DEBUG': 'white',
-            'INFO': 'green',
-            'WARNING': 'yellow',
-            'ERROR': 'red',
-            'CRITICAL': 'bold_red,bg_white',
+        'colored': {
+            '()': 'colorlog.ColoredFormatter',
+
+            'format': (
+                '{log_color}{levelname}: '
+                '[{asctime}] [{name}] - {message}'
+            ),
+
+            'style': '{',
+            'datefmt': '%H:%M:%S',
+
+            'log_colors': {
+                'DEBUG': 'white',
+                'INFO': 'green',
+                'WARNING': 'yellow',
+                'ERROR': 'red',
+                'CRITICAL': 'bold_red,bg_white',
+            },
+        },
+
+        'file': {
+            'format': (
+                '{levelname}: [{asctime}] '
+                '[{name}] - {message}'
+            ),
+            'style': '{',
+            'datefmt': '%Y-%m-%d %H:%M:%S',
         },
     },
 
-        'sql': {
-            'format': '{levelname}: [{asctime}] - {message}',
-            'style': '{',
-            'datefmt': '%H:%M:%S',
-        }
-    },
-
     'handlers': {
+
         'console': {
             'level': 'DEBUG',
             'class': 'logging.StreamHandler',
             'formatter': 'colored',
-
+            "stream": "ext://sys.stdout",
         },
+
         'db_request_file': {
             **request_file_log,
             'filename': LOGS_DIR / 'db_logs.log',
         },
+
         'http_request_file': {
             **request_file_log,
             'filename': LOGS_DIR / 'http_logs.log',
         },
 
+        'app_file': {
+            **request_file_log,
+            'filename': LOGS_DIR / 'app_logs.log',
+        },
     },
-    'loggers': {
-        # Отвечает за общие сообщения Django: системные события,
-        # предупреждения и другие сообщения фреймворка
-        # 'django': {
-        # 'handlers': ['console'],
-        # 'level': 'DEBUG',
-        # },
 
-        # Отвечает за сообщения, связанные с обработкой HTTP-запросов и ошибками при их выполнении
-        'django.request': http_request_log,
-        # Собственный логгер. Отвечает за сообщения, связанные с обработкой HTTP-запросов
+    'loggers': {
+
+        # HTTP-ошибки Django
+        'django.request': {
+            **http_request_log,
+            'handlers': [
+                'http_request_file',
+                'console',
+            ],
+        },
+
+        # Собственный HTTP-логгер middleware
         'http': http_request_log,
 
-        # Отвечает за сообщения, связанные с работой шаблонов Django
-        'django.template': {
-        },
-
-        # Отвечает за SQL-запросы к базе данных
+        # SQL-запросы
         'django.db.backends': {
             'handlers': ['db_request_file'],
-            'level': 'DEBUG',
+            'level': 'DEBUG' if SQL_LOGGING else 'WARNING',
             'propagate': False,
         },
-        "apps.task.notifications": {
-            "handlers": ["console"],
-            "level": "INFO",
-            "propagate": False,
-},
 
-    }
+        # События безопасности Django
+        'django.security': {
+            'handlers': [
+                'http_request_file',
+                'console',
+            ],
+            'level': 'WARNING',
+            'propagate': False,
+        },
+
+        # Все собственные приложения проекта
+        'apps': {
+            'handlers': ['console', 'app_file'],
+            'level': LOG_LEVEL,
+            'propagate': False,
+        },
+    },
+}
+
+if not LOG_TO_FILE:
+    for name in ("db_request_file", "http_request_file", "app_file"):
+        LOGGING["handlers"].pop(name)
+
+    for logger_settings in LOGGING["loggers"].values():
+        logger_settings["handlers"] = ["console"]
+
+LOGGING["root"] = {
+    "handlers": (
+        ["console", "app_file"]
+        if LOG_TO_FILE
+        else ["console"]
+    ),
+    "level": "WARNING",
 }
