@@ -65,7 +65,8 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
-REST_FRAMEWORK = {'DEFAULT_FILTER_BACKENDS': ('django_filters.rest_framework.DjangoFilterBackend',
+REST_FRAMEWORK = {'EXCEPTION_HANDLER': 'apps.base.api_errors.api_exception_handler',
+'DEFAULT_FILTER_BACKENDS': ('django_filters.rest_framework.DjangoFilterBackend',
                                               'rest_framework.filters.SearchFilter',
                                               'rest_framework.filters.OrderingFilter',),
               'DEFAULT_PAGINATION_CLASS': 'pagination.RentalPageNumberPagination',

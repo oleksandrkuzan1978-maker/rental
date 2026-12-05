@@ -158,3 +158,11 @@ class RefreshSerializer(TokenRefreshSerializer):
 
 
 
+
+
+class RegistrationResponseSerializer(serializers.Serializer):
+    """Document the profile and JWT pair returned after registration."""
+
+    user = UserSerializer(read_only=True)
+    access = serializers.CharField(read_only=True)
+    refresh = serializers.CharField(read_only=True)

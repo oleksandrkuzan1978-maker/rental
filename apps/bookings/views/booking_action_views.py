@@ -5,6 +5,9 @@ from __future__ import annotations
 
 
 from django.db.models import Q, QuerySet
+from django.utils.decorators import method_decorator
+from drf_yasg.utils import no_body, swagger_auto_schema
+from ..serializers import BookingResponseSerializer
 
 from rest_framework.generics import DestroyAPIView, GenericAPIView
 from rest_framework.request import Request
@@ -35,8 +38,9 @@ class BookingOperationView(ServiceOperationMixin, GenericAPIView):
         """Return the current tenant's undeleted bookings."""
         if getattr(self, "swagger_fake_view", False):
             return Booking.objects.none()
-        return Booking.objects.filter(user=self.request.user)
+        return Booking.objects.select_related("user", "listing", "reviews").filter(user=self.request.user)
 
+@method_decorator(name="post", decorator=swagger_auto_schema(request_body=no_body, responses={200: BookingResponseSerializer}))
 class BookingCancelView(BookingOperationView):
     # Отменить бронь от имени арендатора или владельца объявления.
     """Cancel a booking on behalf of its tenant or listing owner."""
@@ -46,7 +50,7 @@ class BookingCancelView(BookingOperationView):
         """Allow access to the booking's tenant and the listing owner."""
         if getattr(self, "swagger_fake_view", False):
             return Booking.objects.none()
-        return Booking.objects.filter(
+        return Booking.objects.select_related("user", "listing", "reviews").filter(
             Q(user=self.request.user)
             | Q(listing__user=self.request.user)
         )
@@ -61,6 +65,7 @@ class BookingCancelView(BookingOperationView):
         return Response(self.get_serializer(booking).data)
 
 
+@method_decorator(name="post", decorator=swagger_auto_schema(request_body=no_body, responses={200: BookingResponseSerializer}))
 class BookingCompleteView(BookingOperationView):
     # Завершить бронирование собственного объявления.
     """Complete a booking for a listing owned by the current user."""
@@ -70,7 +75,7 @@ class BookingCompleteView(BookingOperationView):
         """Return bookings for the current user's listings."""
         if getattr(self, "swagger_fake_view", False):
             return Booking.objects.none()
-        return Booking.objects.filter(listing__user=self.request.user,)
+        return Booking.objects.select_related("user", "listing", "reviews").filter(listing__user=self.request.user)
 
     def post(self, request: Request, *args: object, **kwargs: object) -> Response:
         # Завершить бронь и вернуть её актуальное состояние.
@@ -87,6 +92,7 @@ class BookingDeleteView(SoftDeleteMixin, BookingOperationView, DestroyAPIView):
     """Soft-delete the current tenant's booking using the shared deletion rules."""
 
 
+@method_decorator(name="post", decorator=swagger_auto_schema(request_body=no_body, responses={200: BookingResponseSerializer}))
 class BookingRestoreView(RestoreMixin, BookingOperationView):
     # Восстановить собственное бронирование в истории.
     """Restore a deleted booking to the current tenant's history."""
@@ -96,4 +102,4 @@ class BookingRestoreView(RestoreMixin, BookingOperationView):
         """Restrict restoration to the current tenant's deleted bookings."""
         if getattr(self, "swagger_fake_view", False):
             return Booking.objects.none()
-        return Booking.deleted_objects.filter(user=self.request.user)
+        return Booking.deleted_objects.select_related("user", "listing", "reviews").filter(user=self.request.user)

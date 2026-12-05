@@ -68,6 +68,15 @@ def validate_dates(start_date: date, end_date: date) -> None:
             "%(months)s months.") % {"months": MAX_STAY_MONTHS})
 
 
+def cancellation_deadline(listing: Listing, booking: Booking) -> datetime:
+    """Return the cancellation cutoff using the project's current notice rule."""
+    check_in = timezone.make_aware(
+        datetime.combine(booking.start_date, listing.check_in_time),
+        timezone.get_default_timezone(),
+    )
+    return check_in - CANCELLATION_NOTICE
+
+
 def validate_confirmed_change_deadline(
     listing: Listing,
     booking: Booking,
@@ -79,11 +88,7 @@ def validate_confirmed_change_deadline(
     if booking.status != Status.CONFIRMED:
         return
 
-    check_in = timezone.make_aware(
-        datetime.combine(booking.start_date, listing.check_in_time),
-        timezone.get_default_timezone(),
-    )
-    if (now or timezone.now()) >= check_in - CANCELLATION_NOTICE:
+    if (now or timezone.now()) >= cancellation_deadline(listing, booking):
         raise ValidationError(_(
             "This confirmed booking can no longer be modified, cancelled or deleted."
         ))

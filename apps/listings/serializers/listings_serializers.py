@@ -164,3 +164,19 @@ class DeletedListingListSerializer(ListingListSerializer):
 
         fields = tuple(field for field in ListingListSerializer.Meta.fields if field !="files")
         read_only_fields = fields
+
+
+class MissingFileWarningSerializer(serializers.Serializer):
+    """Describe an attachment that could not be restored."""
+
+    id = serializers.UUIDField(read_only=True)
+    title = serializers.CharField(read_only=True)
+    code = serializers.CharField(read_only=True)
+    message = serializers.CharField(read_only=True)
+
+
+class ListingRestoreResponseSerializer(serializers.Serializer):
+    """Document the restored listing and warnings returned with HTTP 200."""
+
+    listing = ListingSerializer(read_only=True)
+    warnings = MissingFileWarningSerializer(many=True, read_only=True)

@@ -3,6 +3,10 @@
 
 from __future__ import annotations
 
+from django.utils.decorators import method_decorator
+from drf_yasg.utils import no_body, swagger_auto_schema
+from ..serializers.listings_serializers import ListingRestoreResponseSerializer
+
 from django.db.models import QuerySet
 from rest_framework.generics import DestroyAPIView, GenericAPIView, ListAPIView
 from rest_framework.request import Request
@@ -45,6 +49,7 @@ class ListingDeleteView(SoftDeleteMixin, DestroyAPIView):
         return Listing.objects.filter(user=self.request.user)
 
 
+@method_decorator(name="post", decorator=swagger_auto_schema(request_body=no_body, responses={200: ListingRestoreResponseSerializer}))
 class ListingRestoreView(ServiceOperationMixin, GenericAPIView):
     # Восстановить собственное мягко удалённое объявление.
     """Restore the current user's deleted listing and report missing attachments."""
@@ -73,5 +78,5 @@ class ListingRestoreView(ServiceOperationMixin, GenericAPIView):
         # self.get_serializer() автоматически передаёт контекст запроса,
         # необходимый, в том числе для формирования ссылок на файлы.
         return Response({"listing": self.get_serializer(listing).data,
-                         "warnings": [{**attachment, "message": ("The file could not be restored because "
+                         "warnings": [{**attachment, "code": "file_missing", "message": ("The file could not be restored because "
                         "it is missing from storage."), } for attachment in missing_files]})

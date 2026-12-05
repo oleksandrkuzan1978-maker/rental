@@ -7,6 +7,9 @@ from typing import Any
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
+from rest_framework.serializers import as_serializer_error
+from ..services.capabilities import available_booking_actions
+from ..services.dates import cancellation_deadline
 
 from apps.base.serializers import ContactModelSerializer
 
@@ -22,6 +25,13 @@ class BookingSerializer(ContactModelSerializer):
     status = serializers.ChoiceField(
         choices=(Status.DRAFT, Status.PENDING), required=False,
     )
+    available_actions = serializers.SerializerMethodField()
+    cancellation_deadline = serializers.SerializerMethodField()
+    review_id = serializers.SerializerMethodField()
+    review_deleted = serializers.SerializerMethodField()
+    listing_title = serializers.CharField(source="listing.title", read_only=True)
+    listing_owner_id = serializers.UUIDField(source="listing.user_id", read_only=True)
+    tenant_name = serializers.CharField(source="user.name", read_only=True)
     guests_count = serializers.IntegerField(read_only=True)
     # Поле decision_reason_display дает пользователю понятное название причины решения.
     decision_reason_display = serializers.CharField(
@@ -35,6 +45,8 @@ class BookingSerializer(ContactModelSerializer):
 
         model = Booking
         fields = [
+            "available_actions", "cancellation_deadline", "review_id", "review_deleted",
+            "listing_title", "listing_owner_id", "tenant_name",
             "id", "user", "listing", "start_date",
             "end_date", "description", "total_price", "status",
             "adults",
@@ -58,12 +70,28 @@ class BookingSerializer(ContactModelSerializer):
             return create_booking(listing_id=listing_obj.pk,
                                   **validated_data)
         except DjangoValidationError as error:
-            detail = (
-                error.message_dict
-                if hasattr(error, "message_dict")
-                else {"non_field_errors": error.messages}
-            )
-            raise serializers.ValidationError(detail) from error
+            raise serializers.ValidationError(as_serializer_error(error)) from error
+
+    def get_available_actions(self, obj: Booking) -> list[str]:
+        """Describe currently permitted operations without replacing service checks."""
+        request = self.context.get("request")
+        return available_booking_actions(obj, request.user if request else None)
+
+    def get_cancellation_deadline(self, obj: Booking) -> str | None:
+        """Expose the cutoff only while the booking is confirmed."""
+        if obj.status != Status.CONFIRMED:
+            return None
+        return serializers.DateTimeField().to_representation(cancellation_deadline(obj.listing, obj))
+
+    def get_review_id(self, obj: Booking) -> str | None:
+        """Include an existing review even when it is soft deleted."""
+        review = getattr(obj, "reviews", None)
+        return str(review.pk) if review else None
+
+    def get_review_deleted(self, obj: Booking) -> bool:
+        """Tell the client whether an existing review is in the recycle bin."""
+        review = getattr(obj, "reviews", None)
+        return review is not None and review.deleted_at is not None
 
     def _contacts_are_available(self, booking: Booking) -> bool:
         # Разрешить выдачу контактов автору либо после подтверждения брони.
@@ -93,3 +121,16 @@ class BookingSerializer(ContactModelSerializer):
             return ""
 
         return super().get_contact_email(obj)
+
+
+class BookingResponseSerializer(BookingSerializer):
+    """Describe every server-assigned status in booking responses."""
+
+    available_actions = serializers.ListField(child=serializers.CharField(), read_only=True)
+    status = serializers.ChoiceField(choices=Status.choices, read_only=True)
+    cancellation_deadline = serializers.DateTimeField(read_only=True, allow_null=True)
+    review_id = serializers.UUIDField(read_only=True, allow_null=True)
+
+    def to_representation(self, instance: Booking) -> dict[str, Any]:
+        """Use the standard representation while documenting explicit output types."""
+        return BookingSerializer(instance, context=self.context).data

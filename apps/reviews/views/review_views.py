@@ -20,6 +20,7 @@ from apps.listings.utils.choices import ListingStatus
 
 from ..models import Review
 from ..serializers import (
+    PrivateReviewSerializer,
     ReviewCreateSerializer,
     ReviewSerializer,
     ReviewUpdateSerializer,
@@ -48,16 +49,46 @@ class ListingReviewListView(ListAPIView):
         return (
             Review.objects
             .filter(booking__listing_id=listing.pk)
-            .select_related("booking__user")
+            .select_related("booking__user", "booking__listing")
             .order_by("-created_at", "pk")
         )
+
+
+class MyReviewListView(ListAPIView):
+    """List undeleted reviews written by the authenticated user."""
+
+    serializer_class = PrivateReviewSerializer
+    permission_classes = [IsAuthenticated]
+    filter_backends = []
+
+    def get_queryset(self) -> QuerySet[Review]:
+        """Return owned reviews without querying related objects for every row."""
+        user = self.request.user
+        if not user.is_authenticated:
+            return Review.objects.none()
+        return (Review.objects.filter(booking__user=user)
+                .select_related("booking__user", "booking__listing")
+                .order_by("-created_at", "pk"))
+
+
+class IncomingReviewListView(MyReviewListView):
+    """List undeleted reviews of listings owned by the authenticated user."""
+
+    def get_queryset(self) -> QuerySet[Review]:
+        """Include private listings but exclude other owners' reviews."""
+        user = self.request.user
+        if not user.is_authenticated:
+            return Review.objects.none()
+        return (Review.objects.filter(booking__listing__user=user)
+                .select_related("booking__user", "booking__listing")
+                .order_by("-created_at", "pk"))
 
 
 class ReviewDetailView(RetrieveAPIView):
     # Показать отзыв автору или владельцу объявления.
     """Retrieve a review for its author or the owner of the related listing."""
 
-    serializer_class = ReviewSerializer
+    serializer_class = PrivateReviewSerializer
     permission_classes = [IsAuthenticated]
     filter_backends = []
 
@@ -71,7 +102,7 @@ class ReviewDetailView(RetrieveAPIView):
                 Q(booking__user=self.request.user)
                 | Q(booking__listing__user=self.request.user)
             )
-            .select_related("booking__user")
+            .select_related("booking__user", "booking__listing")
         )
 
 

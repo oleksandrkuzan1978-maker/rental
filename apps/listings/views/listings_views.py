@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from django.db.models import Count, Prefetch, Q, Avg, QuerySet
+from django.utils.decorators import method_decorator
+from drf_yasg import openapi
+from drf_yasg.utils import swagger_auto_schema
 from uuid import uuid4
 from django.core.cache import cache
 
@@ -20,6 +23,10 @@ from apps.analytics.serializers import SearchQuerySerializer
 from apps.analytics.variables import (LISTING_VIEW_INTERVAL, VISITOR_COOKIE_AGE,)
 
 
+@method_decorator(name="get", decorator=swagger_auto_schema(manual_parameters=[
+    openapi.Parameter("include_stats", openapi.IN_QUERY, type=openapi.TYPE_BOOLEAN,
+                      description="Include rating, review count and view count without changing ordering."),
+]))
 class ListingListView(ListAPIView):
     # Вернуть опубликованные объявления активных владельцев.
     """List published listings whose owners are active and not deleted."""
@@ -77,7 +84,8 @@ class ListingListView(ListAPIView):
             ).split(",")
         }
 
-        if requested_ordering & {
+        include_stats = self.request.query_params.get("include_stats", "").lower() == "true"
+        if include_stats or requested_ordering & {
             "average_rating",
             "views_count",
             "reviews_count",

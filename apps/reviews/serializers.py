@@ -90,3 +90,17 @@ class ReviewUpdateSerializer(serializers.ModelSerializer):
         except DjangoValidationError as error:
             raise serializers.ValidationError(as_serializer_error(error)) from error
 
+
+
+class PrivateReviewSerializer(ReviewSerializer):
+    """Expose related object identifiers only in the private review API."""
+
+    booking_id = serializers.UUIDField(read_only=True)
+    listing_id = serializers.UUIDField(source="booking.listing_id", read_only=True)
+    listing_title = serializers.CharField(source="booking.listing.title", read_only=True)
+
+    class Meta(ReviewSerializer.Meta):
+        """Extend public review fields with private navigation details."""
+
+        fields = ReviewSerializer.Meta.fields + ("booking_id", "listing_id", "listing_title")
+        read_only_fields = fields

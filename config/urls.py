@@ -1,6 +1,8 @@
 # Маршруты главной страницы и административного сайта проекта.
 """Route the home page, admin site, API documentation, and versioned API endpoints."""
 
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import path, include
 from drf_yasg import openapi
@@ -37,3 +39,8 @@ urlpatterns = [
     path('api/v1/reviews/', include('apps.reviews.urls')),
     path('api/v1/analytics/', include('apps.analytics.urls')),
 ]
+
+
+# Локальная выдача изображений; на сервере /media/ обслуживает Nginx.
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

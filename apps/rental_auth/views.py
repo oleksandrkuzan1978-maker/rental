@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from django.utils.decorators import method_decorator
+from drf_yasg.utils import swagger_auto_schema
+from .serializers import RegistrationResponseSerializer
 from rest_framework import generics, status
 from rest_framework.request import Request
 from rest_framework.permissions import AllowAny
@@ -53,6 +56,7 @@ class LoginView(AuthThrottleMixin, TokenObtainPairView):
     serializer_class = LoginSerializer
 
 
+@method_decorator(name="post", decorator=swagger_auto_schema(responses={201: RegistrationResponseSerializer}))
 class RegisterView(AuthThrottleMixin, generics.CreateAPIView):
     # Представление для регистрации и выдачи токенов новому пользователю.
     """Create an account and return its profile and JWT pair."""

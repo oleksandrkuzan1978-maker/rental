@@ -52,18 +52,18 @@ class ProfileUserSerializer(serializers.ModelSerializer):
                 "phone_country": _(
                     "Select a country for the phone number, excluding the international code."
                 ),
-            })
+            }, code="phone_country_required")
         try:
             number = phonenumbers.parse(phone, country)
         except phonenumbers.NumberParseException:
             raise serializers.ValidationError({
                 "phone": _("Could not recognize the number. Please check the number and the country.")
-            }) from None
+            }, code="invalid_phone") from None
 
         if not phonenumbers.is_valid_number(number):
             raise serializers.ValidationError({
                 "phone": _("Phone number is not valid. Please check the phone number."),
-            })
+            }, code="invalid_phone")
         attrs["phone"] = phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164,)
 
         return attrs

@@ -3,6 +3,8 @@
 
 from .review_views import (
     ListingReviewListView,
+    MyReviewListView,
+    IncomingReviewListView,
     ReviewCreateView,
     ReviewDetailView,
     ReviewUpdateView,
@@ -15,6 +17,8 @@ from .review_action_views import (
 
 __all__ = [
     "ListingReviewListView",
+    "MyReviewListView",
+    "IncomingReviewListView",
     "ReviewCreateView",
     "ReviewDetailView",
     "ReviewUpdateView",
