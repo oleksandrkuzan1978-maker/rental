@@ -1,4 +1,11 @@
 """Решение владельца и автоматический отказ по истечении срока."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+from uuid import UUID
+
+
 from functools import partial
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -16,17 +23,21 @@ from .state import (
 from apps.base.services.access import lock_active_user
 from ..utils.notifications import send_booking_emails
 
+if TYPE_CHECKING:
+    from apps.bookings.models import Booking
+    from apps.users.models import User
+
 # Здесь собраны операции над уже созданной заявкой.
 # Обработка дедлайна использует те же блокировки
 # и способ сохранения решения, что и действие владельца.
 @transaction.atomic
 def decide_booking(
     *,
-    user,
-    booking_id,
-    approve,
-    listing_id=None,
-):
+    user: User,
+    booking_id: UUID | str,
+    approve: bool,
+    listing_id: UUID | None = None,
+) -> Booking:
     """Применить решение владельца с проверкой срока и доступности."""
 
     user = lock_active_user(user=user)
@@ -98,7 +109,9 @@ def decide_booking(
     return booking
 
 
-def confirm_booking(*, user, listing_id, booking_id):
+def confirm_booking(
+    *, user: User, listing_id: UUID, booking_id: UUID | str,
+) -> Booking:
     """Подтвердить бронь от имени явно переданного владельца."""
     return decide_booking(
         user=user,
@@ -109,7 +122,7 @@ def confirm_booking(*, user, listing_id, booking_id):
 
 
 @transaction.atomic
-def expire_booking(*, booking_id):
+def expire_booking(*, booking_id: UUID | str) -> Booking:
     """Отклонить просроченную заявку после проверки под блокировкой."""
     _, booking = lock_booking(booking_id)
     now = timezone.now()
@@ -129,7 +142,9 @@ def expire_booking(*, booking_id):
     return booking
 
 @transaction.atomic
-def complete_booking(*, booking_id, user=None):
+def complete_booking(
+    *, booking_id: UUID | str, user: User | None = None,
+) -> Booking:
     """Завершить бронь автоматически по сроку или вручную владельцем.
 
     При переданном user проверить владельца и разрешить досрочное

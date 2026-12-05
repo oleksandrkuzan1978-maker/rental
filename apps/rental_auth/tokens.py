@@ -1,7 +1,15 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
-def get_tokens_for_user(user):
+if TYPE_CHECKING:
+    from apps.users.models import User
+
+
+def get_tokens_for_user(user: User) -> dict[str, str]:
     """Создаёт пару JWT-токенов для пользователя.
 
         Args:
@@ -17,7 +25,7 @@ def get_tokens_for_user(user):
         'refresh': str(refresh),
     }
 
-def blacklist_all_tokens(user):
+def blacklist_all_tokens(user: User) -> None:
     """Добавляет все зарегистрированные токены обновления пользователя в чёрный список.
 
         Повторный вызов не создаёт дубликатов. Уже выданные токены доступа

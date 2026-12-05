@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 from rest_framework import generics, status
+from rest_framework.request import Request
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -31,7 +34,7 @@ class RefreshView(AuthThrottleMixin, TokenRefreshView):
 class LogoutAllView(APIView):
     """Представление для отзыва refresh-токенов текущего пользователя."""
 
-    def post(self, request, *args, **kwargs):
+    def post(self, request: Request, *args: object, **kwargs: object) -> Response:
         """Отозвать refresh-токены пользователя и вернуть HTTP 204."""
         blacklist_all_tokens(request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -50,7 +53,7 @@ class RegisterView(AuthThrottleMixin, generics.CreateAPIView):
     authentication_classes = []
     permission_classes = [AllowAny]
 
-    def create(self, request, *args, **kwargs):
+    def create(self, request: Request, *args: object, **kwargs: object) -> Response:
         """Зарегистрировать пользователя и вернуть его профиль и пару JWT."""
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -64,7 +67,7 @@ class RegisterView(AuthThrottleMixin, generics.CreateAPIView):
 class ChangePasswordView(APIView):
     """Представление для смены пароля текущего пользователя."""
 
-    def patch(self, request, *args, **kwargs):
+    def patch(self, request: Request, *args: object, **kwargs: object) -> Response:
         """Сменить пароль, отозвать старые refresh-токены и выдать новую пару JWT."""
         serializer = ChangePasswordSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)

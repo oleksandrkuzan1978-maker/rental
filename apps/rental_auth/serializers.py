@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from rest_framework import serializers
 from django.contrib.auth.password_validation import validate_password
 from rest_framework.exceptions import AuthenticationFailed
@@ -7,11 +11,14 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
 
+if TYPE_CHECKING:
+    from apps.users.models import User as UserModel
+
 User = get_user_model()
 
 EMAIL_TAKEN = _("Email already exists")
 
-def email_exists(email):
+def email_exists(email: str) -> bool:
     """Проверить, занят ли email, без учёта регистра."""
     return User.all_objects.filter(email__iexact=email).exists()
 
@@ -26,14 +33,14 @@ class UserRegisterSerializer(serializers.ModelSerializer):
         fields  = ['id', 'name', 'email', 'password']
         read_only_fields = ('id',)
 
-    def validate_email(self, email):
+    def validate_email(self, email: str) -> str:
         """Привести email к нижнему регистру и проверить, что он свободен."""
         email = email.lower()
         if User.all_objects.filter(email__iexact=email).first():
             raise serializers.ValidationError(EMAIL_TAKEN)
         return email
 
-    def validate(self, attrs):
+    def validate(self, attrs: dict[str, str]) -> dict[str, str]:
         """Проверить пароль по правилам Django с учётом данных пользователя."""
         attrs_without_password = attrs.copy()
         attrs_without_password.pop('password')
@@ -48,7 +55,7 @@ class UserRegisterSerializer(serializers.ModelSerializer):
 
         return attrs
 
-    def create(self, validated_data):
+    def create(self, validated_data: dict[str, str]) -> UserModel:
         """Создать пользователя и сообщить об ошибке, если email уже занят."""
         try:
             with transaction.atomic():
@@ -64,7 +71,7 @@ class UserRegisterSerializer(serializers.ModelSerializer):
 
 class LoginSerializer(TokenObtainPairSerializer):
     """Сериализатор логирования пользователя."""
-    def validate(self, attrs):
+    def validate(self, attrs: dict[str, str]) -> dict[str, str]:
         attrs["email"] = attrs["email"].strip().lower()
         return super().validate(attrs)
 
@@ -86,19 +93,19 @@ class ChangePasswordSerializer(serializers.Serializer):
     old_password = serializers.CharField(write_only=True, trim_whitespace=False,)
     new_password = serializers.CharField(write_only=True, trim_whitespace=False,)
 
-    def validate_new_password(self, new_password):
+    def validate_new_password(self, new_password: str) -> str:
         """Проверить новый пароль по правилам Django и вернуть его."""
         validate_password(new_password, self.context['request'].user)
         return new_password
 
-    def validate_old_password(self, old_password):
+    def validate_old_password(self, old_password: str) -> str:
         """Проверить старый пароль по сохранённому паролю пользователя."""
         user = self.context['request'].user
         if not user.check_password(old_password):
             raise serializers.ValidationError(_('The password is incorrect'))
         return old_password
 
-    def validate(self, attrs):
+    def validate(self, attrs: dict[str, str]) -> dict[str, str]:
         """Проверить, что новый пароль отличается от старого."""
         old_password = attrs.get('old_password')
         new_password = attrs.get('new_password')
@@ -106,7 +113,7 @@ class ChangePasswordSerializer(serializers.Serializer):
             raise serializers.ValidationError(_('Passwords the same'))
         return attrs
 
-    def save(self, **kwargs):
+    def save(self, **kwargs: object) -> UserModel:
         """Сохранить хеш нового пароля и вернуть текущего пользователя."""
         user = self.context['request'].user
         user.set_password(self.validated_data['new_password'])
@@ -117,7 +124,7 @@ class ChangePasswordSerializer(serializers.Serializer):
 class RefreshSerializer(TokenRefreshSerializer):
     """Обновить JWT или вернуть отказ, если пользователь недоступен."""
 
-    def validate(self, attrs):
+    def validate(self, attrs: dict[str, str]) -> dict[str, str]:
         """Преобразовать отсутствие пользователя в ошибку аутентификации."""
         try:
             return super().validate(attrs)

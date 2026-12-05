@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from django.db.models import QuerySet
+
 from django.db.models import Count
 from rest_framework.generics import ListAPIView
 from rest_framework.permissions import AllowAny
@@ -13,7 +17,7 @@ class PopularSearchListView(ListAPIView):
     pagination_class = None
     filter_backends = []
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[SearchHistory, dict[str, str | int]]:
         """Сгруппировать историю по фразе и посчитать события поиска."""
         return (SearchHistory.objects.order_by()
                 .exclude(query="")
@@ -28,7 +32,7 @@ class MySearchHistoryListView(ListAPIView):
     serializer_class = SearchHistorySerializer
     filter_backends = []
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[SearchHistory]:
         """Выбрать собственные поисковые события, начиная с последних."""
         return SearchHistory.objects.filter(user=self.request.user).order_by("-created_at", "pk")
 

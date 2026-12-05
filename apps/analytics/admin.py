@@ -1,5 +1,10 @@
 """Просмотр статистики без ручного создания и изменения событий."""
 
+from __future__ import annotations
+
+from django.http import HttpRequest
+
+
 from django.contrib import admin
 
 from apps.base.admin import SuperuserDeleteAdminMixin
@@ -13,11 +18,11 @@ class StatisticsAdmin(SuperuserDeleteAdminMixin):
     list_filter = ("created_at",)
     ordering = ("-created_at", "pk")
 
-    def has_add_permission(self, request):
+    def has_add_permission(self, request: HttpRequest) -> bool:
         """События создаются приложением, а не формой админки."""
         return False
 
-    def has_change_permission(self, request, obj=None):
+    def has_change_permission(self, request: HttpRequest, obj: ListingView | SearchHistory | None = None) -> bool:
         """Запретить стандартное изменение записанных событий."""
         return False
 

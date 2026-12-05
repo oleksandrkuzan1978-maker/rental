@@ -1,5 +1,10 @@
 """Мягкое удаление и восстановление отзывов."""
 
+from __future__ import annotations
+
+
+
+from django.db.models import QuerySet
 
 from rest_framework.generics import DestroyAPIView, GenericAPIView, ListAPIView
 
@@ -19,7 +24,7 @@ class ReviewDeleteView(SoftDeleteMixin, DestroyAPIView):
     serializer_class = ReviewSerializer
     filter_backends = []
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Review]:
         """Выбрать собственные неудалённые отзывы."""
         if getattr(self, "swagger_fake_view", False):
             return Review.objects.none()
@@ -35,7 +40,7 @@ class ReviewRestoreView(RestoreMixin, GenericAPIView):
     serializer_class = ReviewSerializer
     filter_backends = []
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Review]:
         """Выбрать собственные удалённые отзывы."""
         if getattr(self, "swagger_fake_view", False):
             return Review.objects.none()
@@ -50,7 +55,7 @@ class MyDeletedReviewListView(ListAPIView):
     serializer_class = ReviewSerializer
     filter_backends = []
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Review]:
         """Получить удалённые отзывы с заранее загруженным автором."""
         return (
             Review.deleted_objects

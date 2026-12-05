@@ -1,7 +1,11 @@
+from __future__ import annotations
+
+from uuid import UUID
+
 from .models import ListingView, SearchHistory
 
 
-def count_listing_views(*, listing_id=None):
+def count_listing_views(*, listing_id: UUID | str | None = None) -> int:
     """Посчитать все просмотры или просмотры одного объявления."""
     views = ListingView.objects.all()
 
@@ -11,7 +15,7 @@ def count_listing_views(*, listing_id=None):
     return views.count()
 
 
-def count_search_history(*, user_id=None, query=None):
+def count_search_history(*, user_id: UUID | str | None = None, query: str | None = None) -> int:
     """Посчитать поисковые запросы с необязательными фильтрами."""
     history = SearchHistory.objects.all()
 

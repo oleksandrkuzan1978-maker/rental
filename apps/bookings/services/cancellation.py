@@ -1,5 +1,11 @@
 """Отмена бронирования арендатором или владельцем объявления."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+from uuid import UUID
+
+
 from datetime import datetime
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -13,9 +19,13 @@ from ..utils.choices import DecisionReason, Status
 from .dates import validate_confirmed_change_deadline
 from .state import lock_booking
 
+if TYPE_CHECKING:
+    from apps.bookings.models import Booking
+    from apps.users.models import User
+
 
 @transaction.atomic
-def cancel_booking(*, user, booking_id):
+def cancel_booking(*, user: User, booking_id: UUID | str) -> Booking:
     """Отменить бронь с учётом роли пользователя и срока отмены."""
     user = lock_active_user(user=user)
     listing, booking = lock_booking(booking_id)

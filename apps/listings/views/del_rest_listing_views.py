@@ -1,6 +1,10 @@
 """Мягкое удаление, восстановление и список удалённых объявлений."""
 
+from __future__ import annotations
+
+from django.db.models import QuerySet
 from rest_framework.generics import DestroyAPIView, GenericAPIView, ListAPIView
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.base.views import ServiceOperationMixin, SoftDeleteMixin
@@ -13,7 +17,7 @@ class MyDeletedListingListView(ListAPIView):
     """Вернуть собственные мягко удалённые объявления."""
     serializer_class = DeletedListingListSerializer
     filter_backends = []
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Listing]:
         """Выбрать удалённые объявления владельца и неудалённые вложения."""
         return (Listing.deleted_objects.filter(user=self.request.user)
                 .select_related("city", "city_district").order_by("-created_at", "pk"))
@@ -27,7 +31,7 @@ class ListingDeleteView(SoftDeleteMixin, DestroyAPIView):
     serializer_class = ListingSerializer
     filter_backends = []
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Listing]:
         """Ограничить выборку собственными неудалёнными объявлениями."""
         if getattr(self, "swagger_fake_view", False):
             return Listing.objects.none()
@@ -42,13 +46,13 @@ class ListingRestoreView(ServiceOperationMixin, GenericAPIView):
     serializer_class = ListingSerializer
     filter_backends = []
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Listing]:
         """Ограничить выборку собственными удалёнными объявлениями."""
         if getattr(self, "swagger_fake_view", False):
             return Listing.objects.none()
         return Listing.deleted_objects.filter(user=self.request.user)
 
-    def post(self, request, *args, **kwargs):
+    def post(self, request: Request, *args: object, **kwargs: object) -> Response:
         """Восстановить объявление и сообщить об отсутствующих файлах."""
         listing = self.get_object()
         missing_files = []

@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from typing import Any
+
 from django.db import IntegrityError, transaction
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import Http404
@@ -48,7 +52,7 @@ class ListingListSerializer(serializers.ModelSerializer):
         model = Listing
         fields = ("id", "title", "city", "city_name", "status",
                   "city_district", "district_name", "property_type", "price_per_night",
-                  "rooms", "max_guests", "instant_booking_enabled", "files",
+                  "rooms", "max_guests", "instant_booking_enabled", "owner_review_time", "files",
                   "average_rating", "views_count", "reviews_count",
         )
         read_only_fields = fields
@@ -62,7 +66,7 @@ class ListingSerializer(ContactModelSerializer):
     city_name = serializers.CharField(source="city.name", read_only=True, default=None,)
     district_name = serializers.CharField(source="city_district.name", read_only=True, default=None,)
 
-    def get_files(self, obj):
+    def get_files(self, obj: Listing) -> list[dict[str, Any]]:
         """Вернуть неудалённые вложения неудалённого объявления."""
         if obj.deleted_at is not None:
             return []
@@ -83,19 +87,21 @@ class ListingSerializer(ContactModelSerializer):
                   "house", "apartment", "plz", "status", "files",
                   "show_phone", "show_email",
                   "contact_phone", "contact_email",
-                  "max_guests", "pets_allowed", "instant_booking_enabled",
+                  "max_guests", "pets_allowed", "instant_booking_enabled", "owner_review_time",
                   "check_in_time", "check_out_time",
                   ]
         read_only_fields = ["id", "user"]
 
-    def create(self, validated_data):
+    def create(self, validated_data: dict[str, Any]) -> Listing:
         return self._save_listing(Listing(**validated_data))
 
-    def update(self, instance, validated_data):
+    def update(self, instance: Listing, validated_data: dict[str, Any]) -> Listing:
         return self._save_listing(instance, validated_data)
 
     @transaction.atomic
-    def _save_listing(self, listing_obj, changes=None):
+    def _save_listing(
+        self, listing_obj: Listing, changes: dict[str, Any] | None = None,
+    ) -> Listing:
         """Проверить и сохранить актуальное состояние объявления."""
         owner = lock_active_user(user=listing_obj.user)
 

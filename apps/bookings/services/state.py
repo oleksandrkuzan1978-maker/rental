@@ -1,11 +1,19 @@
 """Блокировки и сохранение результатов решений по заявкам."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from uuid import UUID
+
 from apps.bookings.models import Booking
 from apps.listings.models import Listing
 
 from ..utils.choices import DecisionReason, Status
 
 
-def set_decision(booking, *, status, reason, now):
+def set_decision(
+    booking: Booking, *, status: str, reason: str, now: datetime,
+) -> Booking:
     """Сохранить решение и вызвать сигнал уведомления."""
     # set_decision() одинаково сохраняет результат и время.
     booking.status = status
@@ -17,7 +25,7 @@ def set_decision(booking, *, status, reason, now):
     return booking
 
 
-def reject_overlapping_requests(booking, *, now):
+def reject_overlapping_requests(booking: Booking, *, now: datetime) -> None:
     """Отклонить ожидающие заявки на даты подтверждённой брони."""
     # reject_overlapping_requests() освобождает систему
     # от конфликтующих ожидающих заявок после подтверждения.
@@ -45,7 +53,10 @@ def reject_overlapping_requests(booking, *, now):
         )
 
 
-def lock_booking(booking_id, listing_id=None):
+def lock_booking(
+    booking_id: UUID | str,
+    listing_id: UUID | None = None,
+) -> tuple[Listing, Booking]:
     """Заблокировать объявление, затем бронь в едином порядке."""
     # lock_booking() обеспечивает единый порядок блокировок.
     reference = Booking.all_objects.only("listing_id").get(pk=booking_id)

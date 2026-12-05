@@ -1,5 +1,7 @@
 """Создание, редактирование и просмотр собственных объявлений."""
-from django.db.models import Prefetch
+from __future__ import annotations
+
+from django.db.models import Prefetch, QuerySet
 
 from rest_framework.generics import (
     CreateAPIView,
@@ -26,7 +28,7 @@ class ListingCreateView(CreateAPIView):
     throttle_classes = (*api_settings.DEFAULT_THROTTLE_CLASSES, ScopedRateThrottle,)
     throttle_scope = "listing_create"
 
-    def perform_create(self, serializer):
+    def perform_create(self, serializer: ListingSerializer) -> None:
         """Назначить текущего пользователя владельцем объявления."""
         serializer.save(user=self.request.user)
 
@@ -42,7 +44,7 @@ class MyListingListView(ListAPIView):
     ordering_fields = ("price_per_night", "created_at", "id")
     ordering = ("-created_at", "id")
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Listing]:
         """Выбрать объявления текущего пользователя со связанными данными."""
         return (
             Listing.objects
@@ -63,7 +65,7 @@ class ListingUpdateView(RetrieveUpdateAPIView):
     serializer_class = ListingSerializer
     permission_classes = [IsAuthenticated]
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Listing]:
         """Ограничить доступ объявлениями текущего пользователя."""
         if getattr(self, "swagger_fake_view", False):
             return Listing.objects.none()

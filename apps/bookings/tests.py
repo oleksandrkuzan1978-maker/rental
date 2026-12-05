@@ -15,7 +15,7 @@ from apps.bookings.services.creation import create_booking
 from apps.bookings.services.updating import update_booking
 from apps.bookings.services.exceptions import PriceConfirmationRequired
 from apps.bookings.utils.choices import DecisionReason, Status
-from apps.bookings.utils.variables import CANCELLATION_NOTICE, OWNER_REVIEW_TIMEOUT
+from apps.bookings.utils.variables import CANCELLATION_NOTICE
 from apps.listings.models import City, Listing, State
 from apps.listings.utils.choices import ListingStatus, Types
 from apps.users.models import User
@@ -231,14 +231,18 @@ def test_booking_without_instant_confirmation_is_pending(booking_context, make_b
     booking.refresh_from_db()
     assert booking.status == Status.PENDING
     assert booking.decided_at is None
-    assert before + OWNER_REVIEW_TIMEOUT <= booking.review_deadline <= after + OWNER_REVIEW_TIMEOUT
+    timeout = listing.owner_review_time
+    assert before + timeout <= booking.review_deadline <= after + timeout
 
 
 def test_special_conditions_require_owner_decision(make_booking):
+    before = timezone.now()
     booking = make_booking(requires_owner_approval=True, description="Late arrival.")
+    after = timezone.now()
     booking.refresh_from_db()
     assert booking.status == Status.PENDING
-    assert booking.review_deadline is not None
+    timeout = booking.listing.owner_review_time
+    assert before + timeout <= booking.review_deadline <= after + timeout
 
 
 def test_special_conditions_without_description_are_rejected(make_booking):
@@ -429,3 +433,87 @@ def test_information_update_preserves_confirmed_price(booking_context, make_book
     assert booking.decided_at == decided_at
     assert booking.description == "Updated comment"
     assert booking.show_phone is False
+
+
+@pytest.mark.parametrize("timeout", [
+    timedelta(minutes=1), timedelta(minutes=30),
+    timedelta(hours=12), timedelta(hours=48),
+])
+def test_manual_review_uses_listing_timeout(booking_context, make_booking, timeout):
+    """Использовать срок объявления, включая значения меньше часа."""
+    listing = booking_context.listing
+    listing.instant_booking_enabled = False
+    listing.owner_review_time = timeout
+    listing.save(update_fields=["instant_booking_enabled", "owner_review_time"])
+    before = timezone.now()
+    booking = make_booking()
+    after = timezone.now()
+    booking.refresh_from_db()
+    assert booking.status == Status.PENDING
+    assert before + timeout <= booking.review_deadline <= after + timeout
+
+
+def test_pending_edit_preserves_deadline_after_listing_timeout_change(
+    booking_context, make_booking,
+):
+    """Изменение настройки и заявки не продлевает действующее рассмотрение."""
+    listing = booking_context.listing
+    listing.instant_booking_enabled = False
+    listing.save(update_fields=["instant_booking_enabled"])
+    booking = make_booking()
+    deadline = booking.review_deadline
+    listing.owner_review_time = timedelta(hours=12)
+    listing.save(update_fields=["owner_review_time"])
+    update_booking(
+        user=booking_context.tenant, booking_id=booking.pk,
+        changes={"description": "Updated pending request."},
+    )
+    booking.refresh_from_db()
+    assert booking.status == Status.PENDING
+    assert booking.review_deadline == deadline
+    before = timezone.now()
+    new_booking = make_booking()
+    after = timezone.now()
+    assert before + listing.owner_review_time <= new_booking.review_deadline <= after + listing.owner_review_time
+
+
+def test_expired_request_edit_uses_current_listing_timeout(
+    booking_context, make_booking,
+):
+    """Новое рассмотрение исправленной просроченной заявки использует свежий срок."""
+    listing = booking_context.listing
+    listing.instant_booking_enabled = False
+    listing.save(update_fields=["instant_booking_enabled"])
+    booking = make_booking()
+    Booking.all_objects.filter(pk=booking.pk).update(
+        review_deadline=timezone.now() - timedelta(seconds=1),
+    )
+    listing.owner_review_time = timedelta(minutes=15)
+    listing.save(update_fields=["owner_review_time"])
+    before = timezone.now()
+    update_booking(
+        user=booking_context.tenant, booking_id=booking.pk,
+        changes={"description": "Resubmitted request."},
+    )
+    after = timezone.now()
+    booking.refresh_from_db()
+    assert booking.status == Status.PENDING
+    assert before + listing.owner_review_time <= booking.review_deadline <= after + listing.owner_review_time
+
+
+def test_custom_review_timeout_expires_at_deadline(booking_context, make_booking):
+    """Существующая операция отклонения соблюдает установленный владельцем дедлайн."""
+    from apps.bookings.services.decisions import expire_booking
+
+    listing = booking_context.listing
+    listing.instant_booking_enabled = False
+    listing.owner_review_time = timedelta(minutes=1)
+    listing.save(update_fields=["instant_booking_enabled", "owner_review_time"])
+    booking = make_booking()
+    deadline = booking.review_deadline
+    with patch("apps.bookings.services.decisions.timezone.now", return_value=deadline - timedelta(microseconds=1)):
+        assert expire_booking(booking_id=booking.pk).status == Status.PENDING
+    with patch("apps.bookings.services.decisions.timezone.now", return_value=deadline):
+        result = expire_booking(booking_id=booking.pk)
+    assert result.status == Status.REJECTED
+    assert result.decision_reason == DecisionReason.REVIEW_TIMEOUT

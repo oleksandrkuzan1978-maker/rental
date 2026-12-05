@@ -1,5 +1,8 @@
 """Загрузка, мягкое удаление, восстановление и просмотр удалённых вложений."""
 
+from __future__ import annotations
+
+from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
 from rest_framework.generics import CreateAPIView, DestroyAPIView, GenericAPIView, ListAPIView
 
@@ -24,7 +27,7 @@ class ListingFileDeleteView(SoftDeleteMixin, DestroyAPIView):
     serializer_class = ListingFileSerializer
     filter_backends = []
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[ListingFile]:
         """Разрешить доступ к неудалённым вложениям своих объявлений."""
         if getattr(self, "swagger_fake_view", False):
             return ListingFile.objects.none()
@@ -42,7 +45,7 @@ class ListingFileRestoreView(RestoreMixin, GenericAPIView):
     serializer_class = ListingFileSerializer
     filter_backends = []
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[ListingFile]:
         """Разрешить доступ к удалённым вложениям своих объявлений."""
         if getattr(self, "swagger_fake_view", False):
             return ListingFile.objects.none()
@@ -56,7 +59,7 @@ class MyDeletedListingFileListView(ListAPIView):
     serializer_class = ListingFileSerializer
     filter_backends = []
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[ListingFile]:
         """Проверить владельца объявления и выбрать удалённые вложения."""
         listing = get_object_or_404(Listing.all_objects,
                                     pk=self.kwargs['listing_id'],

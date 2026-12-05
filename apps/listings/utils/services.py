@@ -1,4 +1,9 @@
 """Операции с вложениями объявлений."""
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+from uuid import UUID
+
 from django.core.exceptions import PermissionDenied
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -9,9 +14,12 @@ from apps.users.models import User
 from apps.listings.models import Listing, ListingFile
 from .variables import MAX_FILES_PER_LISTING, MAX_ACCOUNT_STORAGE
 
+if TYPE_CHECKING:
+    from django.core.files.base import File
+
 
 @transaction.atomic
-def save_listing_file(*, attachment):
+def save_listing_file(*, attachment: ListingFile) -> ListingFile:
     """Сохранить неудалённое вложение с проверкой состояния и лимита."""
     #блокировка аккаунта владельца
     owner_id = Listing.all_objects.values_list(
@@ -27,7 +35,9 @@ def save_listing_file(*, attachment):
     return _save_locked_listing_file(listing=listing, attachment=attachment)
 
 
-def _save_locked_listing_file(*, listing, attachment):
+def _save_locked_listing_file(
+    *, listing: Listing, attachment: ListingFile,
+) -> ListingFile:
     """Сохранить вложение после блокировки владельца и объявления.
 
     Вызывать только внутри транзакции с уже полученными блокировками.
@@ -80,7 +90,9 @@ def _save_locked_listing_file(*, listing, attachment):
 
 
 @transaction.atomic
-def add_listing_file(*, actor, listing_id, title, uploaded_file):
+def add_listing_file(
+    *, actor: User, listing_id: UUID | str, title: str, uploaded_file: File,
+) -> ListingFile:
     """Добавить файл в собственное объявление активного пользователя."""
     actor = lock_active_user(user=actor)
 
@@ -101,7 +113,7 @@ def add_listing_file(*, actor, listing_id, title, uploaded_file):
     return _save_locked_listing_file(listing=listing, attachment=attachment)
 
 
-def _check_storage_quota(*, user_id, uploaded_file):
+def _check_storage_quota(*, user_id: UUID | str, uploaded_file: File) -> None:
     """Проверить объём файлов аккаунта, включая мягко удалённые."""
     used_size = 0
 

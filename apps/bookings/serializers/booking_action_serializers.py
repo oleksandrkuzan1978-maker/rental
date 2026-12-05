@@ -1,4 +1,9 @@
 """Редактирование бронирований и решение владельца."""
+
+from __future__ import annotations
+
+from typing import Any
+
 from django.http import Http404
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
@@ -28,7 +33,7 @@ class BookingUpdateSerializer(serializers.ModelSerializer):
         model = Booking
         fields = (*EDITABLE_BOOKING_FIELDS, "status", "accepted_total_price")
 
-    def update(self, instance, validated_data):
+    def update(self, instance: Booking, validated_data: dict[str, Any]) -> Booking:
         accepted_total_price = validated_data.pop("accepted_total_price", None)
         try:
             return update_booking(
@@ -51,7 +56,7 @@ class BookingUpdateSerializer(serializers.ModelSerializer):
                 as_serializer_error(error)
             ) from error
 
-    def to_representation(self, instance):
+    def to_representation(self, instance: Booking) -> dict[str, Any]:
         return BookingSerializer(
             instance,
             context=self.context,

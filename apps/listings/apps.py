@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from django.apps import AppConfig
 
 
@@ -6,6 +8,6 @@ class ListingsConfig(AppConfig):
 
     name = "apps.listings"
 
-    def ready(self):
+    def ready(self) -> None:
         """Подключить обработчики удаления вложений."""
         from . import signals

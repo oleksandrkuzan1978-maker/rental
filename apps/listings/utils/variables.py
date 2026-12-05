@@ -1,8 +1,12 @@
-from datetime import time
+from datetime import time, timedelta
 from decimal import Decimal
 
 DEFAULT_CHECK_IN_TIME = time(hour=14, minute=0)  # час начала срока бронирования
 DEFAULT_CHECK_OUT_TIME = time(hour=11, minute=0) # час окончания срока бронирования
+
+DEFAULT_OWNER_REVIEW_HOURS = 0.5  # 30 минут на ручное рассмотрение заявки.
+MIN_OWNER_REVIEW_TIME = timedelta(minutes=1)
+MAX_OWNER_REVIEW_TIME = timedelta(hours=48)
 
 MAX_ROOMS = 20 # Максимально возможное кол-во комнат
 

@@ -83,8 +83,8 @@ REST_FRAMEWORK = {'DEFAULT_FILTER_BACKENDS': ('django_filters.rest_framework.Dja
                      'rest_framework.throttling.UserRateThrottle'
                  ],
             'DEFAULT_THROTTLE_RATES': {
-                    'anon': '100/m',
-                    'user': '100/m',
+                    'anon': '20/m',
+                    'user': '20/m',
 
                     'auth': '10/m', # юзер может совершить не более 10 попыток залогинится в минуту
 

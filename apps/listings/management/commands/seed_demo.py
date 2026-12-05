@@ -3,6 +3,13 @@
 Запустите python manage.py seed_demo после миграций и импорта городов.
 """
 
+from __future__ import annotations
+
+from typing import Any
+
+from django.core.files.storage import Storage
+
+
 from base64 import b64decode
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -35,7 +42,7 @@ class Command(BaseCommand):
     help = "Create demo users, listings, bookings, a review, and analytics events."
     requires_migrations_checks = True
 
-    def handle(self, *args, **options):
+    def handle(self, *args: str, **options: Any) -> None:
         """Создать демонстрационные данные и очистить новые файлы при ошибке."""
         saved_files = []
         try:
@@ -52,7 +59,7 @@ class Command(BaseCommand):
 
         self.stdout.write(self.style.SUCCESS("Demo data created successfully."))
 
-    def seed(self, saved_files):
+    def seed(self, saved_files: list[tuple[Storage, str]]) -> None:
         """Создать тестовые аккаунты, объявления, бронирования и события.
 
         В saved_files добавить пары из хранилища и пути, чтобы вызывающий

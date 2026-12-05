@@ -1,4 +1,14 @@
 """Редактирование и повторная подача бронирований."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from datetime import date
+from decimal import Decimal
+from typing import TYPE_CHECKING
+from uuid import UUID
+
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -16,8 +26,18 @@ from .exceptions import PriceConfirmationRequired
 from .state import lock_booking
 from .workflow import save_booking_result, save_inactive_booking
 
+if TYPE_CHECKING:
+    from apps.bookings.models import Booking
+    from apps.users.models import User
 
-def update_booking(*, user, booking_id, changes, accepted_total_price=None):
+
+def update_booking(
+    *,
+    user: User,
+    booking_id: UUID | str,
+    changes: Mapping[str, date | str | int | bool],
+    accepted_total_price: Decimal | None = None,
+) -> Booking:
     """Изменить заявку; при отказе сохранить прежнюю подтверждённую бронь."""
     was_confirmed = False
     changes = dict(changes)

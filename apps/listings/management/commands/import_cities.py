@@ -3,6 +3,13 @@
 Используйте команду python manage.py import_cities --file ПУТЬ_К_XLSX.
 """
 
+from __future__ import annotations
+
+from typing import Any
+
+from django.core.management.base import CommandParser
+
+
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
@@ -16,7 +23,7 @@ class Command(BaseCommand):
 
     help = "Import German municipalities from Destatis Excel file"
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Добавить обязательный параметр --file с путём к XLSX."""
         parser.add_argument(
             '--file'
@@ -24,7 +31,7 @@ class Command(BaseCommand):
             , help='Path to Excel file with municipalities')
 
     @staticmethod
-    def normalize_code(value, length):
+    def normalize_code(value: Any, length: int) -> str:
         """Преобразовать значение в целое число и дополнить код нулями слева.
 
         Параметр length задаёт длину результата. Отсутствующее значение
@@ -42,7 +49,7 @@ class Command(BaseCommand):
             raise ValueError(f"Code has invalid length: {value!r}")
         return str(number).zfill(length)
 
-    def handle(self, *args, **options):
+    def handle(self, *args: str, **options: Any) -> None:
         """Загрузить земли и муниципалитеты и вывести число обработанных строк.
 
         Записи добавляются или обновляются в одной транзакции.

@@ -1,4 +1,7 @@
 """Конфигурация приложения бронирований."""
+
+from __future__ import annotations
+
 from django.apps import AppConfig
 
 
@@ -7,6 +10,6 @@ class BookingsConfig(AppConfig):
 
     name = 'apps.bookings'
 
-    def ready(self):
+    def ready(self) -> None:
         """Подключить обработчики сигналов."""
         from . import signals

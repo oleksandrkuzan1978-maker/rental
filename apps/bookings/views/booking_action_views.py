@@ -1,8 +1,12 @@
 """Отмена, завершение, мягкое удаление и восстановление бронирований."""
 
-from django.db.models import Q
+from __future__ import annotations
+
+
+from django.db.models import Q, QuerySet
 
 from rest_framework.generics import DestroyAPIView, GenericAPIView
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.listings.models import Listing
@@ -23,7 +27,7 @@ class BookingOperationView(ServiceOperationMixin, GenericAPIView):
     serializer_class = BookingSerializer
     filter_backends = []
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Booking]:
         """Выбрать собственные неудалённые бронирования."""
         if getattr(self, "swagger_fake_view", False):
             return Booking.objects.none()
@@ -32,7 +36,7 @@ class BookingOperationView(ServiceOperationMixin, GenericAPIView):
 class BookingCancelView(BookingOperationView):
     """Отменить бронь от имени арендатора или владельца объявления."""
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Booking]:
         """Разрешить доступ арендатору и владельцу объявления."""
         if getattr(self, "swagger_fake_view", False):
             return Booking.objects.none()
@@ -41,7 +45,7 @@ class BookingCancelView(BookingOperationView):
             | Q(listing__user=self.request.user)
         )
 
-    def post(self, request, *args, **kwargs):
+    def post(self, request: Request, *args: object, **kwargs: object) -> Response:
         """Выполнить отмену и вернуть актуальное состояние брони."""
         booking = self.get_object()
 
@@ -53,13 +57,13 @@ class BookingCancelView(BookingOperationView):
 class BookingCompleteView(BookingOperationView):
     """Завершить бронирование собственного объявления."""
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Booking]:
         """Выбрать бронирования своих объявлений."""
         if getattr(self, "swagger_fake_view", False):
             return Booking.objects.none()
         return Booking.objects.filter(listing__user=self.request.user,)
 
-    def post(self, request, *args, **kwargs):
+    def post(self, request: Request, *args: object, **kwargs: object) -> Response:
         """Завершить бронь и вернуть её актуальное состояние."""
         booking = self.get_object()
 
@@ -75,7 +79,7 @@ class BookingDeleteView(SoftDeleteMixin, BookingOperationView, DestroyAPIView):
 class BookingRestoreView(RestoreMixin, BookingOperationView):
     """Восстановить собственное бронирование в истории."""
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Booking]:
         """Выбрать собственные мягко удалённые бронирования."""
         if getattr(self, "swagger_fake_view", False):
             return Booking.objects.none()

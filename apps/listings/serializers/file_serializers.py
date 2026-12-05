@@ -1,5 +1,9 @@
 """Сериализаторы просмотра и загрузки вложений объявлений."""
 
+from __future__ import annotations
+
+from typing import Any
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import Http404
 from rest_framework import serializers
@@ -28,7 +32,7 @@ class ListingFileCreateSerializer(serializers.ModelSerializer):
         fields = ('id', "title", 'file')
         read_only_fields = ("id",)
 
-    def create(self, validated_data):
+    def create(self, validated_data: dict[str, Any]) -> ListingFile:
         """Добавить файл в объявление от имени текущего пользователя."""
         try:
             return add_listing_file(

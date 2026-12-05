@@ -1,4 +1,7 @@
 """Модель бронирования и допустимые статусы заявки."""
+
+from __future__ import annotations
+
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django.core.validators import MaxLengthValidator, MinValueValidator
@@ -88,9 +91,9 @@ class Booking(UUIDModel, TimeStampModel, SoftDeleteModel):
         ]
 
     @property
-    def guests_count(self):
+    def guests_count(self) -> int:
         """Общее количество проживающих."""
         return self.adults + self.children
 
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Booking: {self.pk}, {self.status}"

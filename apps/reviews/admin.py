@@ -1,5 +1,11 @@
 """Настройки административного списка отзывов арендаторов."""
 
+from __future__ import annotations
+
+from django.http import HttpRequest
+from django.utils.safestring import SafeString
+
+
 # from itertools import count
 from django.contrib import admin
 from django.urls import reverse
@@ -31,27 +37,27 @@ class ReviewAdmin(SoftDeleteAdminMixin):
     )
 
     @admin.display(description="Listing", ordering="booking__listing__title")
-    def listing_link(self, obj):
+    def listing_link(self, obj: Review) -> SafeString:
         """Вернуть ссылку на объявление из бронирования."""
         url = reverse(f"{self.admin_site.name}:listings_listing_change", args=[obj.booking.listing_id])
         return format_html('<a href="{}">{}</a>', url, obj.booking.listing.title)
 
     @admin.display(description="Author", ordering="booking__user__email")
-    def author_link(self, obj):
+    def author_link(self, obj: Review) -> SafeString:
         """Вернуть ссылку на аккаунт автора отзыва."""
         url = reverse(f"{self.admin_site.name}:users_user_change", args=[obj.booking.user_id])
         return format_html('<a href="{}">{}</a>', url, obj.booking.user.email)
 
     @admin.display(description="Booking")
-    def booking_link(self, obj):
+    def booking_link(self, obj: Review) -> SafeString:
         """Вернуть ссылку на бронирование отзыва."""
         url = reverse(f"{self.admin_site.name}:bookings_booking_change", args=[obj.booking_id])
         return format_html('<a href="{}">{}</a>', url, obj.booking_id)
 
-    def has_add_permission(self, request):
+    def has_add_permission(self, request: HttpRequest) -> bool:
         """Запретить создание отзывов через административную панель."""
         return False
 
-    def has_change_permission(self, request, obj=None):
+    def has_change_permission(self, request: HttpRequest, obj: Review | None = None) -> bool:
         """Запретить стандартное редактирование отзыва."""
         return False

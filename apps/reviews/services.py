@@ -1,5 +1,10 @@
 """Создание и редактирование отзывов."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+from uuid import UUID
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils.translation import gettext_lazy as _
@@ -11,13 +16,18 @@ from apps.bookings.utils.choices import Status
 from .models import Review
 from .validators import validate_review_period
 
+if TYPE_CHECKING:
+    from django.contrib.auth.models import AnonymousUser
 
-def is_booking_tenant(*, user, booking):
+    from apps.users.models import User
+
+
+def is_booking_tenant(*, user: User | AnonymousUser, booking: Booking) -> bool:
     """Проверить, что пользователь является арендатором брони."""
     return user.is_authenticated and booking.user_id == user.pk
 
 
-def _validate_review_booking(*, user, booking):
+def _validate_review_booking(*, user: User, booking: Booking) -> None:
     """Проверить право создания или редактирования отзыва."""
     if not is_booking_tenant(user=user, booking=booking):
         raise PermissionDenied(
@@ -38,7 +48,9 @@ def _validate_review_booking(*, user, booking):
 
 
 @transaction.atomic
-def create_review(*, user, booking_id, rating, comment=""):
+def create_review(
+    *, user: User, booking_id: UUID | str, rating: int, comment: str = "",
+) -> Review:
     """Создать отзыв на собственную завершённую бронь."""
     user = lock_active_user(user=user)
 
@@ -60,7 +72,9 @@ def create_review(*, user, booking_id, rating, comment=""):
 
 
 @transaction.atomic
-def update_review(*, user, review_id, rating, comment=""):
+def update_review(
+    *, user: User, review_id: UUID | str, rating: int, comment: str = "",
+) -> Review:
     """Изменить собственный неудалённый отзыв."""
     user = lock_active_user(user=user)
 

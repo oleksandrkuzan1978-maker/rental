@@ -1,5 +1,11 @@
 """Проверки прав и бизнес-правил удаления объектов проекта."""
 
+from __future__ import annotations
+
+from datetime import datetime
+from typing import TYPE_CHECKING
+
+
 from django.utils.translation import gettext_lazy as _
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -15,8 +21,16 @@ from apps.users.models import User
 
 from .access import lock_active_user
 
+if TYPE_CHECKING:
+    from django.contrib.auth.models import AnonymousUser
 
-def _mark_deleted(obj, *, now, actor):
+    from apps.base.models import SoftDeleteModel
+
+
+
+def _mark_deleted(
+    obj: SoftDeleteModel, *, now: datetime, actor: User,
+) -> None:
     """Записать дату удаления после выполнения бизнес-проверок."""
     if obj.deleted_at is not None:
         return
@@ -50,7 +64,9 @@ def _mark_deleted(obj, *, now, actor):
         )
 
 
-def _cancel_booking(booking, *, reason, now):
+def _cancel_booking(
+    booking: Booking, *, reason: str, now: datetime,
+) -> None:
     """Отменить ожидающую или подтверждённую бронь перед удалением."""
     if booking.status not in (Status.PENDING, Status.CONFIRMED):
         return
@@ -68,7 +84,7 @@ def _cancel_booking(booking, *, reason, now):
         "updated_at",
     ])
 
-def _delete_account(user, *, now, actor):
+def _delete_account(user: User, *, now: datetime, actor: User) -> None:
     """Удалить аккаунт и собственные записи при отсутствии CONFIRMED."""
     owned_ids = set(
         Listing.all_objects.filter(user_id=user.pk)
@@ -124,7 +140,9 @@ def _delete_account(user, *, now, actor):
 
 
 @transaction.atomic
-def soft_delete_object(*, obj, actor):
+def soft_delete_object(
+    *, obj: SoftDeleteModel, actor: User | AnonymousUser | None,
+) -> tuple[int, dict[str, int]]:
     """Мягко Удалить собственный объект с проверкой прав и обязательств."""
     actor = lock_active_user(user=actor)
 

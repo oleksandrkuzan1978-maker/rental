@@ -1,5 +1,13 @@
 """Менеджер создания пользователей и администраторов с входом по email."""
 
+from __future__ import annotations
+
+from typing import Any, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from apps.users.models import User
+
+
 from django.contrib.auth.base_user import BaseUserManager
 from django.utils.translation import gettext_lazy as _
 
@@ -9,7 +17,7 @@ from apps.base.managers import SoftDeleteQuerySet
 class AllUserManager(BaseUserManager.from_queryset(SoftDeleteQuerySet)):
     """Создание пользователей с нормализацией email и хешированием пароля."""
     # в коде регистрации пользователя использовать этот метод: User.objects.create_user(email=..., password=...)
-    def create_user(self, email, password, **extra_fields): # **extra_fields передаёт дополнительные поля:
+    def create_user(self, email: str, password: str, **extra_fields: Any) -> User: # **extra_fields передаёт дополнительные поля:
                                                                  # имя, фамилию, username и другие.
         """Создать и вернуть пользователя с хешированным паролем.
 
@@ -32,7 +40,7 @@ class AllUserManager(BaseUserManager.from_queryset(SoftDeleteQuerySet)):
 
         return user
 
-    def create_superuser(self, email, password, **extra_fields):
+    def create_superuser(self, email: str, password: str, **extra_fields: Any) -> User:
         """Создать и вернуть активного суперпользователя с доступом в админку.
 
         Параметры передаются в create_user. Если is_staff, is_superuser
@@ -60,7 +68,7 @@ class AllUserManager(BaseUserManager.from_queryset(SoftDeleteQuerySet)):
 class UserManager(AllUserManager):
     """Создание пользователей и выборка неудалённых аккаунтов."""
 
-    def get_queryset(self):
+    def get_queryset(self) -> SoftDeleteQuerySet:
         """Исключить мягко удалённые аккаунты."""
         return super().get_queryset().filter(
             deleted_at__isnull=True,

@@ -1,16 +1,26 @@
 """Общая проверка и сохранение результата подачи заявки."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from typing import TYPE_CHECKING
+
+
 from django.utils.translation import gettext_lazy as _
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from ..utils.choices import DecisionReason, Status
-from ..utils.variables import OWNER_REVIEW_TIMEOUT
 from .dates import validate_dates
 from .rules import listing_is_available, stay_rejection_reason
 from .state import reject_overlapping_requests
 from .exceptions import PriceConfirmationRequired
 
-def save_inactive_booking(booking):
+if TYPE_CHECKING:
+    from apps.bookings.models import Booking
+    from apps.listings.models import Listing
+
+def save_inactive_booking(booking: Booking) -> Booking:
     """Сохранить черновик или отменённую заявку без повторной подачи."""
     if booking.total_price is None:
         booking.total_price = 0
@@ -20,7 +30,13 @@ def save_inactive_booking(booking):
     return booking
 
 
-def save_booking_result(listing, booking, *, keep_confirmed=False, accepted_total_price=None,):
+def save_booking_result(
+    listing: Listing,
+    booking: Booking,
+    *,
+    keep_confirmed: bool = False,
+    accepted_total_price: Decimal | None = None,
+) -> Booking:
     """Вызвать внутри транзакции после блокировки объявления."""
     validate_dates(booking.start_date, booking.end_date)
 
@@ -79,7 +95,9 @@ def save_booking_result(listing, booking, *, keep_confirmed=False, accepted_tota
 
     elif booking.requires_owner_approval or (not keep_confirmed and not listing.instant_booking_enabled):
         booking.status = Status.PENDING
-        booking.review_deadline = (previous_deadline or now + OWNER_REVIEW_TIMEOUT)
+        booking.review_deadline = (
+            previous_deadline or now + listing.owner_review_time
+        )
 
     else:
         booking.status = Status.CONFIRMED

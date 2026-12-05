@@ -1,4 +1,9 @@
 """Валидаторы адресных кодов и вложений, а также построение пути загрузки."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from PIL import Image, UnidentifiedImageError
 
 from django.core.exceptions import ValidationError
@@ -8,6 +13,12 @@ from pathlib import Path
 import re
 
 from ..utils.variables import (ALLOWED_EXTENSIONS,  MAX_FILE_SIZE, MAX_IMAGE_PIXELS, MAX_IMAGE_SIDE,)
+
+if TYPE_CHECKING:
+    from django.core.files.base import File
+
+    from apps.listings.models import ListingFile
+
 # Допустимые расширения файлов
 
 validate_file_extension = FileExtensionValidator(
@@ -25,7 +36,7 @@ ags_validator = RegexValidator(
 )
 
 # Максимальный размер файла — 5 МиБ
-def validate_file_size(file):
+def validate_file_size(file: File) -> None:
     """Вызвать ValidationError для файла размером больше 5 МиБ."""
 
     if file.size > MAX_FILE_SIZE:
@@ -34,13 +45,13 @@ def validate_file_size(file):
         )
 
 
-def validate_plz(value):
+def validate_plz(value: str) -> None:
     """Проверить, что почтовый индекс состоит ровно из пяти цифр."""
     if not re.fullmatch(r"[0-9]{5}", value):
         raise ValidationError(_("PLZ must contain exactly 5 digits."))
 
 
-def listing_file_upload_to(instance, filename):
+def listing_file_upload_to(instance: ListingFile, filename: str) -> str:
     """Вернуть путь к файлу по UUID владельца, объявления и вложения.
 
     Расширение берётся из filename и переводится в нижний регистр.
@@ -53,7 +64,7 @@ def listing_file_upload_to(instance, filename):
     )
 
 
-def validate_image_content(file):
+def validate_image_content(file: File) -> None:
     """Проверить формат, размеры и целостность изображения."""
     formats = {
         ".jpg": "JPEG",

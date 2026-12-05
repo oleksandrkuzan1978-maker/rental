@@ -1,10 +1,17 @@
 """Изменение email пользователя."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
+
+if TYPE_CHECKING:
+    from apps.users.models import User as UserModel
 
 User = get_user_model()
 
@@ -18,7 +25,7 @@ class ChangeEmailSerializer(serializers.Serializer):
         trim_whitespace=False,
     )
 
-    def validate_current_password(self, value):
+    def validate_current_password(self, value: str) -> str:
         user = self.context["request"].user
 
         if not user.check_password(value):
@@ -28,7 +35,7 @@ class ChangeEmailSerializer(serializers.Serializer):
 
         return value
 
-    def validate_email(self, value):
+    def validate_email(self, value: str) -> str:
         email = value.strip().lower()
         user = self.context["request"].user
 
@@ -41,7 +48,9 @@ class ChangeEmailSerializer(serializers.Serializer):
 
         return email
 
-    def update(self, instance, validated_data):
+    def update(
+        self, instance: UserModel, validated_data: dict[str, str],
+    ) -> UserModel:
         email = validated_data["email"]
 
         try:

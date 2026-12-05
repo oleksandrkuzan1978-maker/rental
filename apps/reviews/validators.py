@@ -1,13 +1,20 @@
 """Общие проверки правил работы с отзывами."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from .variables import REVIEW_CREATION_PERIOD
 
+if TYPE_CHECKING:
+    from apps.bookings.models import Booking
 
-def validate_review_period(booking):
+
+def validate_review_period(booking: Booking) -> None:
     """Проверить срок создания, изменения или восстановления отзыва."""
     if booking.decided_at is None:
         raise ValidationError(

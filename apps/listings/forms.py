@@ -1,5 +1,10 @@
 """Формы административной панели объявлений."""
 
+from __future__ import annotations
+
+from typing import Any
+
+
 from django import forms
 
 from .models import CityDistrict, Listing
@@ -14,7 +19,7 @@ class ListingAdminForm(forms.ModelForm):
         model = Listing
         fields = "__all__"
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Подготовить районы для новой, существующей или отправленной формы."""
         super().__init__(*args, **kwargs)
         if "city_district" not in self.fields:

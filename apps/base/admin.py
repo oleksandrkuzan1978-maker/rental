@@ -1,4 +1,15 @@
 """Общие правила удаления через административную панель."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+from django.db.models import Model, QuerySet
+from django.http import HttpRequest
+
+from .models import SoftDeleteModel
+
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError, PermissionDenied
 
@@ -10,18 +21,18 @@ from .models import ProtectedDeleteModel
 class SuperuserDeleteAdminMixin(admin.ModelAdmin):
     """Разрешить физическое удаление только суперпользователю."""
 
-    def has_delete_permission(self, request, obj=None):
+    def has_delete_permission(self, request: HttpRequest, obj: Model | None = None) -> bool:
         """Проверить право на удаление объекта."""
         return (
                 request.user.is_active
                 and request.user.is_superuser
         )
 
-    def delete_model(self, request, obj: ProtectedDeleteModel):
+    def delete_model(self, request: HttpRequest, obj: ProtectedDeleteModel) -> None:
         """Физически удалить один объект."""
         obj.full_delete(actor=request.user)
 
-    def delete_queryset(self, request, queryset: DeleteQuerySet):
+    def delete_queryset(self, request: HttpRequest, queryset: DeleteQuerySet) -> None:
         """Физически удалить выбранные объекты."""
         queryset.full_delete(actor=request.user)
 
@@ -31,12 +42,12 @@ class DeletionStateFilter(admin.SimpleListFilter):
     title = "Deletion status"
     parameter_name = "deletion_status"
 
-    def lookups(self, request, model_admin):
+    def lookups(self, request: HttpRequest, model_admin: admin.ModelAdmin) -> tuple[tuple[str, str], ...]:
         """Предложить варианты состояния записи."""
         return (("active", "Not deleted"),
             ("deleted", "Deleted"),)
 
-    def queryset(self, request, queryset):
+    def queryset(self, request: HttpRequest, queryset: QuerySet) -> QuerySet:
         """Применить выбранное состояние удаления."""
         if self.value() == "active":
             return queryset.filter(deleted_at__isnull=True)
@@ -52,7 +63,7 @@ class SoftDeleteAdminMixin(SuperuserDeleteAdminMixin):
 
     actions = ("soft_delete_selected", "restore_selected")
 
-    def get_readonly_fields(self, request, obj=None):
+    def get_readonly_fields(self, request: HttpRequest, obj: SoftDeleteModel | None = None) -> tuple[str | Callable[..., Any], ...]:
         """Защитить служебные поля удаления от ручного изменения."""
         fields = super().get_readonly_fields(request, obj)
         return tuple(dict.fromkeys((
@@ -61,25 +72,27 @@ class SoftDeleteAdminMixin(SuperuserDeleteAdminMixin):
             "restore_requires_superuser",
         )))
 
-    def get_list_display(self, request):
+    def get_list_display(self, request: HttpRequest) -> tuple[str | Callable[..., Any], ...]:
         """Показать дату удаления в списке."""
         fields = super().get_list_display(request)
         return tuple(dict.fromkeys((*fields, "deleted_at")))
 
-    def get_list_filter(self, request):
+    def get_list_filter(
+        self, request: HttpRequest,
+    ) -> tuple[str | type[admin.ListFilter] | tuple[str, type[admin.FieldListFilter]], ...]:
         """Добавить фильтр состояния удаления."""
         return (
             *super().get_list_filter(request),
             DeletionStateFilter,
         )
 
-    def has_change_permission(self, request, obj=None):
+    def has_change_permission(self, request: HttpRequest, obj: SoftDeleteModel | None = None) -> bool:
         """Запретить стандартное редактирование удалённых записей."""
         if obj is not None and obj.deleted_at is not None:
             return False
 
         return super().has_change_permission(request, obj)
-    def soft_delete_selected(self, request, queryset):
+    def soft_delete_selected(self, request: HttpRequest, queryset: QuerySet[SoftDeleteModel]) -> None:
         """Мягко удалить выбранные неудалённые записи."""
         require_superuser(request.user)
         count = 0
@@ -108,7 +121,7 @@ class SoftDeleteAdminMixin(SuperuserDeleteAdminMixin):
         description="Restore selected records",
         permissions=["delete"],
     )
-    def restore_selected(self, request, queryset):
+    def restore_selected(self, request: HttpRequest, queryset: QuerySet[SoftDeleteModel]) -> None:
         """Восстановить выбранные мягко удалённые записи."""
         require_superuser(request.user)
         count = 0

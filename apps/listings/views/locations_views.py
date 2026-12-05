@@ -1,11 +1,14 @@
 """Публичные справочники земель, городов и районов."""
 
+from __future__ import annotations
+
+from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
 from rest_framework.generics import ListAPIView
 from rest_framework.permissions import AllowAny
 from rest_framework.filters import SearchFilter
 
-from ..models import City, State
+from ..models import City, CityDistrict, State
 from ..serializers import (
     CityDistrictSerializer,
     CitySerializer,
@@ -32,7 +35,7 @@ class CityListView(ListAPIView):
     filter_backends = [SearchFilter]
     search_fields = ["name"]
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[City]:
         """Проверить существование земли и выбрать её города."""
         state = get_object_or_404(
             State,
@@ -49,7 +52,7 @@ class CityDistrictListView(ListAPIView):
     pagination_class = None
     filter_backends = []
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[CityDistrict]:
         """Проверить существование города и выбрать его районы."""
         city = get_object_or_404(
             City,

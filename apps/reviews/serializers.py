@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from typing import Any
+
 from django.http import Http404
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
@@ -30,7 +34,7 @@ class ReviewCreateSerializer(serializers.ModelSerializer):
         fields = ("id", "booking", "rating", "comment")
         read_only_fields = ("id",)
 
-    def create(self, validated_data):
+    def create(self, validated_data: dict[str, Any]) -> Review:
         """Создать отзыв на собственную завершённую бронь."""
         booking = validated_data["booking"]
 
@@ -62,7 +66,7 @@ class ReviewUpdateSerializer(serializers.ModelSerializer):
         model = Review
         fields = ['rating', 'comment']
 
-    def update(self, instance, validated_data):
+    def update(self, instance: Review, validated_data: dict[str, Any]) -> Review:
         """Сохранить изменения, оставив не переданные поля прежними."""
         try:
             return update_review(user=self.context["request"].user,

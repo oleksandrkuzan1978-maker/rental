@@ -1,4 +1,9 @@
 """Объявления о недвижимости, вложения, адреса и справочники Германии."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django.core.validators import MaxLengthValidator, MinValueValidator, MaxValueValidator
@@ -21,6 +26,9 @@ from apps.listings.utils.validators import (
 from .utils.variables import (
     DEFAULT_CHECK_IN_TIME,
     DEFAULT_CHECK_OUT_TIME,
+    DEFAULT_OWNER_REVIEW_HOURS,
+    MIN_OWNER_REVIEW_TIME,
+    MAX_OWNER_REVIEW_TIME,
     MIN_PRICE_PER_NIGHT,
     MAX_ROOMS,
 )
@@ -43,7 +51,7 @@ class State(models.Model):
         verbose_name = _('State')
         verbose_name_plural = _('States')
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Вернуть название федеральной земли и её код."""
         return f"{_("State")}: {self.name} ({self.code})"
 
@@ -71,7 +79,7 @@ class City(models.Model):
     name='city_state_name_idx',
 )]
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Вернуть название муниципалитета и его код AGS."""
         return f"{_('City')}: {self.name} ({self.ags})"
 
@@ -100,7 +108,7 @@ class CityDistrict(models.Model):
         #     ),
         # ]
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Вернуть название района и его города."""
         return f'{_('District name')}: {self.name}'
 
@@ -154,6 +162,14 @@ class Listing(UUIDModel, TimeStampModel, SoftDeleteModel):
     instant_booking_enabled = models.BooleanField(default=True
                                                   , verbose_name=_(
                                                     "Instant booking enabled")) # флаг мгновенного бронирования
+    owner_review_time = models.DurationField(
+        default=timedelta(hours=DEFAULT_OWNER_REVIEW_HOURS),
+        validators=[
+            MinValueValidator(MIN_OWNER_REVIEW_TIME),
+            MaxValueValidator(MAX_OWNER_REVIEW_TIME),
+        ],
+        verbose_name=_("Owner response time"),
+    )
     check_in_time = models.TimeField(
         default=DEFAULT_CHECK_IN_TIME,
         verbose_name=_("Check-in from"),
@@ -182,6 +198,13 @@ class Listing(UUIDModel, TimeStampModel, SoftDeleteModel):
             ),
         ]
         constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(owner_review_time__gte=MIN_OWNER_REVIEW_TIME)
+                    & models.Q(owner_review_time__lte=MAX_OWNER_REVIEW_TIME)
+                ),
+                name="listing_owner_review_time_range",
+            ),
             models.CheckConstraint(
                 condition=(
                         models.Q(price_per_night__isnull=True)
@@ -219,7 +242,7 @@ class Listing(UUIDModel, TimeStampModel, SoftDeleteModel):
                                                                   "house number, and postal code already exists."))
 ]
 
-    def clean(self):
+    def clean(self) -> None:
         """Проверить, что выбранный район относится к указанному городу
         и проверить готовность объявления к публикации."""
         super().clean()
@@ -248,7 +271,7 @@ class Listing(UUIDModel, TimeStampModel, SoftDeleteModel):
         if errors:
             raise ValidationError(errors)
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Вернуть заголовок объявления вместе с его идентификатором."""
         return f"Listing: '{self.title}', ({self.pk})"
 
@@ -273,6 +296,6 @@ class ListingFile(UUIDModel, TimeStampModel, SoftDeleteModel):
         verbose_name = _('Listing file')
         verbose_name_plural = _('Listing files')
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Вернуть название вложения."""
         return f"ListingFile: {self.title}"

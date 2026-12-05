@@ -1,7 +1,15 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from rest_framework.generics import RetrieveUpdateAPIView, GenericAPIView
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from apps.users.serializers import ProfileUserSerializer, ChangeEmailSerializer
+
+if TYPE_CHECKING:
+    from apps.users.models import User
 
 # Create your views here.
 
@@ -10,7 +18,7 @@ class CurrentUserView(RetrieveUpdateAPIView):
     serializer_class = ProfileUserSerializer
     http_method_names = ["get", "patch", "head", "options"]
 
-    def get_object(self):
+    def get_object(self) -> User:
         return self.request.user
 
 class ChangeEmailView(GenericAPIView):
@@ -18,7 +26,7 @@ class ChangeEmailView(GenericAPIView):
 
     serializer_class = ChangeEmailSerializer
 
-    def post(self, request, *args, **kwargs):
+    def post(self, request: Request, *args: object, **kwargs: object) -> Response:
         serializer = self.get_serializer(instance=request.user, data=request.data)
         serializer.is_valid(raise_exception=True)
         user=serializer.save()

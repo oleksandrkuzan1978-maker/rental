@@ -1,5 +1,10 @@
 """Фильтрация объявлений по местоположению и параметрам жилья."""
 
+from __future__ import annotations
+
+from typing import Any
+
+
 from django import forms
 from django.utils.translation import gettext_lazy as _
 from django_filters import rest_framework as filters
@@ -11,7 +16,7 @@ from .utils.validators import validate_plz
 class ListingFilterForm(forms.Form):
     """Проверить согласованность границ поисковых диапазонов."""
 
-    def clean(self):
+    def clean(self) -> dict[str, Any]:
         """Запретить минимальное значение больше максимального."""
         cleaned_data = super().clean()
 

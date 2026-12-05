@@ -1,5 +1,9 @@
 """Создание и представление бронирований."""
 
+from __future__ import annotations
+
+from typing import Any
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
@@ -42,7 +46,7 @@ class BookingSerializer(ContactModelSerializer):
                                                                 # Но переданные клиентом значения
                                                                 # игнорируются при проверке входящих данных.
                                                                 # Их назначает сервер.
-    def create(self, validated_data):
+    def create(self, validated_data: dict[str, Any]) -> Booking:
         listing_obj = validated_data.pop("listing")
         try:
             return create_booking(listing_id=listing_obj.pk,
@@ -55,7 +59,7 @@ class BookingSerializer(ContactModelSerializer):
             )
             raise serializers.ValidationError(detail) from error
 
-    def _contacts_are_available(self, booking):
+    def _contacts_are_available(self, booking: Booking) -> bool:
         """Разрешить выдачу контактов автору либо после подтверждения брони."""
         request = self.context.get("request")
 
@@ -67,14 +71,14 @@ class BookingSerializer(ContactModelSerializer):
                 or booking.status in (Status.CONFIRMED, Status.COMPLETED)
         )
 
-    def get_contact_phone(self, obj):
+    def get_contact_phone(self, obj: Booking) -> str:
         """Вернуть телефон только при разрешённом раскрытии контактов."""
         if not self._contacts_are_available(obj):
             return ""
 
         return super().get_contact_phone(obj)
 
-    def get_contact_email(self, obj):
+    def get_contact_email(self, obj: Booking) -> str:
         """Вернуть email только при разрешённом раскрытии контактов."""
         if not self._contacts_are_available(obj):
             return ""

@@ -1,4 +1,11 @@
 """Формы и административные настройки пользовательских аккаунтов."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from django.http import HttpRequest
+
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import BaseUserCreationForm, UserChangeForm
@@ -25,7 +32,7 @@ class UserEditForm(UserChangeForm):
 
         model = User
 
-    def clean(self):
+    def clean(self) -> dict[str, Any]:
         """Проверить согласованность прав суперпользователя и доступа в админку."""
         cleaned_data = super().clean()
         if cleaned_data.get("is_superuser") and not cleaned_data.get("is_staff"):
@@ -87,11 +94,11 @@ class UserAdmin(SoftDeleteAdminMixin, BaseUserAdmin):
     )
 
 
-    def has_add_permission(self, request):
+    def has_add_permission(self, request: HttpRequest) -> bool:
         """Разрешить создание аккаунтов суперпользователям."""
         return request.user.is_superuser
 
-    def has_change_permission(self, request, obj=None):
+    def has_change_permission(self, request: HttpRequest, obj: User | None = None) -> bool:
         """Разрешить суперпользователю изменение неудалённых аккаунтов."""
         return (
             request.user.is_superuser

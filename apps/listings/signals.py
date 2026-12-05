@@ -1,5 +1,10 @@
 """Очистка хранилища после физического удаления вложений."""
 
+from __future__ import annotations
+
+from typing import Any
+
+
 from functools import partial
 
 from django.db import transaction
@@ -14,7 +19,9 @@ from .models import ListingFile
     sender=ListingFile,
     dispatch_uid="listings.delete_attachment_file",
 )
-def delete_attachment_file(sender, instance, using, **kwargs):
+def delete_attachment_file(
+    sender: type[ListingFile], instance: ListingFile, using: str, **kwargs: Any,
+) -> None:
     """Удалить файл физически после успешной фиксации удаления записи."""
     if instance.file.name:
         # on_commit() принципиален: если удаление записей откатится, файл останется на месте

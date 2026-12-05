@@ -1,4 +1,9 @@
 """Автоматическое отклонение просроченных заявок."""
+
+from __future__ import annotations
+
+from typing import Any
+
 import logging
 
 from django.core.management.base import BaseCommand, CommandError
@@ -17,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 class Command(BaseCommand):
     """Обработать порцию заявок с истёкшим сроком рассмотрения."""
-    def handle(self, *args, **options):
+    def handle(self, *args: str, **options: Any) -> None:
         """Выбрать просроченные заявки и обработать каждую отдельно."""
 
         booking_ids = list(

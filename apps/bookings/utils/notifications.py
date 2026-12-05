@@ -1,6 +1,10 @@
 """Отправка уведомлений участникам бронирования."""
 
+from __future__ import annotations
+
 import logging
+from collections.abc import Iterable
+from uuid import UUID
 
 from django.core.mail import send_mail
 from django.utils.translation import gettext_lazy as _
@@ -11,11 +15,11 @@ logger = logging.getLogger(__name__)
 
 def send_booking_emails(
     *,
-    booking_id,
-    subject,
-    body,
-    recipients,
-):
+    booking_id: UUID | str,
+    subject: str,
+    body: str,
+    recipients: Iterable[str],
+) -> None:
     """Попытаться отправить письмо каждому участнику бронирования."""
 
     for recipient in recipients:

@@ -1,4 +1,15 @@
 """Администрирование объявлений, вложений, адресов и городов."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from typing import Any
+
+from django.forms import ModelForm
+from django.http import HttpRequest, HttpResponse
+from django.urls import URLPattern, URLResolver
+from django.utils.safestring import SafeString
+
 from django.contrib import admin
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -31,7 +42,7 @@ class ListingAdmin(SoftDeleteAdminMixin):
         ("Address", {"fields": ("city", "city_district", "street", "house", "apartment", "plz")}),
         ("Stay conditions", {"fields": (
             "price_per_night", "rooms", "max_guests", "pets_allowed",
-            "instant_booking_enabled", "check_in_time", "check_out_time",
+            "instant_booking_enabled", "owner_review_time", "check_in_time", "check_out_time",
         )}),
         ("Contact visibility", {"fields": ("show_phone", "show_email")}),
         ("Record details", {"fields": (
@@ -39,7 +50,7 @@ class ListingAdmin(SoftDeleteAdminMixin):
         ), "classes": ("collapse",)}),
     )
 
-    def get_form(self, request, obj=None, **kwargs):
+    def get_form(self, request: HttpRequest, obj: Listing | None = None, **kwargs: Any) -> type[ModelForm]:
         """Передать форме адрес загрузки районов выбранного города."""
         form = super().get_form(request, obj, **kwargs)
         if "city" in form.base_fields:
@@ -48,7 +59,7 @@ class ListingAdmin(SoftDeleteAdminMixin):
             )
         return form
 
-    def get_urls(self):
+    def get_urls(self) -> list[URLPattern | URLResolver]:
         """Добавить защищённый адрес списка районов для формы админки."""
         return [
             path("districts/", self.admin_site.admin_view(self.districts_view),
@@ -56,7 +67,7 @@ class ListingAdmin(SoftDeleteAdminMixin):
             *super().get_urls(),
         ]
 
-    def districts_view(self, request):
+    def districts_view(self, request: HttpRequest) -> JsonResponse | HttpResponseNotAllowed:
         """Вернуть районы города сотруднику с доступом к объявлениям."""
         if request.method != "GET":
             return HttpResponseNotAllowed(["GET"])
@@ -93,12 +104,14 @@ class ListingFileAdmin(SoftDeleteAdminMixin):
     )
 
     @admin.display(description="Listing", ordering="listing__title")
-    def listing_link(self, obj):
+    def listing_link(self, obj: ListingFile) -> SafeString:
         """Открыть связанное объявление на отдельной странице админки."""
         url = reverse(f"{self.admin_site.name}:listings_listing_change", args=[obj.listing_id])
         return format_html('<a href="{}">{}</a>', url, obj.listing.title)
 
-    def get_readonly_fields(self, request, obj=None):
+    def get_readonly_fields(
+        self, request: HttpRequest, obj: ListingFile | None = None,
+    ) -> Sequence[str | Callable[..., Any]]:
         """Защитить служебные поля, связь и содержимое существующего файла."""
         fields = super().get_readonly_fields(request, obj)
 
@@ -107,17 +120,14 @@ class ListingFileAdmin(SoftDeleteAdminMixin):
 
         return fields
 
-    def save_model(self, request, obj, form, change):
+    def save_model(self, request: HttpRequest, obj: ListingFile, form: ModelForm, change: bool) -> None:
         """Сохранить вложение через общий сервис."""
         save_listing_file(attachment=obj)
 
     def changeform_view(
-        self,
-        request,
-        object_id=None,
-        form_url="",
-        extra_context=None,
-    ):
+        self, request: HttpRequest, object_id: str | None = None,
+        form_url: str = "", extra_context: dict[str, Any] | None = None,
+    ) -> HttpResponse:
         """Показать сообщение, если сервис отклонил сохранение."""
         try:
             return super().changeform_view(

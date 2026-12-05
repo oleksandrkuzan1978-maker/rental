@@ -1,4 +1,10 @@
 """Уведомления о создании заявки и изменении её статуса."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import Any
+
 import logging
 from functools import partial
 
@@ -14,7 +20,10 @@ from .utils.notifications import send_booking_emails
 logger = logging.getLogger(__name__)
 
 @receiver(pre_save, sender=Booking, dispatch_uid="bookings.remember_status_for_email",)
-def remember_status(sender, instance, using, raw=False, update_fields=None, **kwargs):
+def remember_status(
+    sender: type[Booking], instance: Booking, using: str, raw: bool = False,
+    update_fields: Iterable[str] | None = None, **kwargs: Any,
+) -> None:
     """Определить, изменяется ли статус перед сохранением."""
     instance._email_status_changed = False
     if raw or instance._state.adding:
@@ -29,7 +38,10 @@ def remember_status(sender, instance, using, raw=False, update_fields=None, **kw
 
 
 @receiver(post_save, sender=Booking, dispatch_uid="bookings.send_status_email",)
-def schedule_status_email(sender, instance, created, using, raw=False, **kwargs):
+def schedule_status_email(
+    sender: type[Booking], instance: Booking, created: bool, using: str,
+    raw: bool = False, **kwargs: Any,
+) -> None:
     """Отправить уведомления после успешной фиксации транзакции."""
     if raw:
         return

@@ -1,5 +1,11 @@
 """Настройки административного списка бронирований."""
 
+from __future__ import annotations
+
+from django.http import HttpRequest
+from django.utils.safestring import SafeString
+
+
 from django.contrib import admin
 from django.urls import reverse
 from django.utils.html import format_html
@@ -35,29 +41,29 @@ class BookingAdmin(SoftDeleteAdminMixin):
     readonly_fields = ("listing_link", "tenant_link")
 
     @admin.display(description="Booking")
-    def details_link(self, obj):
+    def details_link(self, obj: Booking) -> SafeString:
         """Открыть подробности брони, не занимая таблицу полным UUID."""
         url = reverse(f"{self.admin_site.name}:bookings_booking_change", args=[obj.pk])
         return format_html('<a href="{}">{}</a>', url, "Details")
 
     @admin.display(description="Listing", ordering="listing__title")
-    def listing_link(self, obj):
+    def listing_link(self, obj: Booking) -> SafeString:
         """Вернуть ссылку на объявление бронирования."""
         url = reverse(f"{self.admin_site.name}:listings_listing_change", args=[obj.listing_id])
         return format_html('<a href="{}">{}</a>', url, obj.listing.title)
 
     @admin.display(description="Tenant", ordering="user__email")
-    def tenant_link(self, obj):
+    def tenant_link(self, obj: Booking) -> SafeString:
         """Вернуть ссылку на аккаунт арендатора."""
         url = reverse(f"{self.admin_site.name}:users_user_change", args=[obj.user_id])
         return format_html('<a href="{}">{}</a>', url, obj.user.email)
 
     # Метод has_add_permission Django вызывает, чтобы узнать,
     # разрешено ли добавление объектов через стандартную админку.
-    def has_add_permission(self, request):
+    def has_add_permission(self, request: HttpRequest) -> bool:
         """Запретить стандартное создание брони через админку."""
         return False
 
-    def has_change_permission(self, request, obj=None):
+    def has_change_permission(self, request: HttpRequest, obj: Booking | None = None) -> bool:
         """Разрешать изменение брони только через сервисные операции."""
         return False

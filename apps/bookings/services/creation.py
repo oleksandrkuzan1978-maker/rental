@@ -1,5 +1,12 @@
 """Создание заявки с автоматическим определением результата."""
 
+from __future__ import annotations
+
+from datetime import date
+from typing import TYPE_CHECKING
+from uuid import UUID
+
+
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.translation import gettext_lazy as _
@@ -10,23 +17,26 @@ from apps.base.services.access import lock_active_user
 from ..utils.choices import Status
 from .workflow import save_booking_result, save_inactive_booking
 
+if TYPE_CHECKING:
+    from apps.users.models import User
+
 
 @transaction.atomic
 def create_booking(
     *,
-    user,
-    listing_id,
-    status=Status.PENDING,
-    start_date,
-    end_date,
-    description="",
-    adults=1,
-    children=0,
-    has_pets=False,
-    requires_owner_approval=False,
-    show_phone=True,
-    show_email=True,
-):
+    user: User,
+    listing_id: UUID | str,
+    status: str = Status.PENDING,
+    start_date: date,
+    end_date: date,
+    description: str = "",
+    adults: int = 1,
+    children: int = 0,
+    has_pets: bool = False,
+    requires_owner_approval: bool = False,
+    show_phone: bool = True,
+    show_email: bool = True,
+) -> Booking:
     """Создать заявку и определить результат до первого сохранения."""
 
     if status not in (Status.DRAFT, Status.PENDING):

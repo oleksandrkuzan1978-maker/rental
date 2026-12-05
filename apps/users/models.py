@@ -1,4 +1,7 @@
 """Модель пользователя с входом по email и дополнительными данными профиля."""
+
+from __future__ import annotations
+
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -41,7 +44,7 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampModel, UUIDModel, SoftDe
     # def has_role(self, role):
     #     return self.groups.filter(name=role).exists()
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Вернуть имя пользователя."""
         return f"{self.name}"
 

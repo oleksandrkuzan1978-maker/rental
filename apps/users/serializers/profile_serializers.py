@@ -1,5 +1,9 @@
 """Просмотр и изменение профиля пользователя."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import phonenumbers
 
 from django.contrib.auth import get_user_model
@@ -9,6 +13,9 @@ from rest_framework import serializers
 
 from apps.base.services.access import lock_active_user
 
+
+if TYPE_CHECKING:
+    from apps.users.models import User as UserModel
 
 User = get_user_model()
 
@@ -26,7 +33,7 @@ class ProfileUserSerializer(serializers.ModelSerializer):
             "phone", "phone_country", "created_at", "updated_at",]
         read_only_fields = ["id", "email", "created_at", "updated_at",]
 
-    def validate(self, attrs):
+    def validate(self, attrs: dict[str, str]) -> dict[str, str]:
         attrs = super().validate(attrs)
 
         country = attrs.pop("phone_country", None)
@@ -57,7 +64,9 @@ class ProfileUserSerializer(serializers.ModelSerializer):
         return attrs
 
     @transaction.atomic
-    def update(self, instance, validated_data):
+    def update(
+        self, instance: UserModel, validated_data: dict[str, str],
+    ) -> UserModel:
         """Изменить профиль актуального активного пользователя."""
         user = lock_active_user(user=instance)
 

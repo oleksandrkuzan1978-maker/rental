@@ -1,4 +1,10 @@
 """Проверка дат бронирования."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+
 from datetime import date, datetime, timedelta
 
 from django.utils.translation import gettext_lazy as _
@@ -12,8 +18,12 @@ from ..utils.variables import (
 )
 from ..utils.choices import Status
 
+if TYPE_CHECKING:
+    from apps.bookings.models import Booking
+    from apps.listings.models import Listing
 
-def _add_months(day, months):
+
+def _add_months(day: date, months: int) -> date:
     """Прибавить календарные месяцы с учётом последнего дня месяца."""
     year, month_index = divmod(
         day.year * 12 + day.month - 1 + months,
@@ -35,7 +45,7 @@ def _add_months(day, months):
     )
 
 
-def validate_dates(start_date, end_date):
+def validate_dates(start_date: date, end_date: date) -> None:
     """Проверить даты новой заявки по ограничениям проекта."""
     today = timezone.localdate()
 
@@ -55,7 +65,12 @@ def validate_dates(start_date, end_date):
             "%(months)s months.") % {"months": MAX_STAY_MONTHS})
 
 
-def validate_confirmed_change_deadline(listing, booking, *, now=None):
+def validate_confirmed_change_deadline(
+    listing: Listing,
+    booking: Booking,
+    *,
+    now: datetime | None = None,
+) -> None:
     """Проверить срок изменения, отмены и удаления подтверждённой брони."""
     if booking.status != Status.CONFIRMED:
         return

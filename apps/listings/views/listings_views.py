@@ -1,10 +1,13 @@
 """Публичный поиск и просмотр объявлений."""
-from django.db.models import Count, Prefetch, Q, Avg
+from __future__ import annotations
+
+from django.db.models import Count, Prefetch, Q, Avg, QuerySet
 from uuid import uuid4
 from django.core.cache import cache
 
 from rest_framework.generics import ListAPIView, RetrieveAPIView
 from rest_framework.permissions import AllowAny
+from rest_framework.request import Request
 from rest_framework.response import Response
 
 from ..filters import ListingFilter
@@ -44,7 +47,7 @@ class ListingListView(ListAPIView):
             )
         )
     )
-    def list(self, request, *args, **kwargs):
+    def list(self, request: Request, *args: object, **kwargs: object) -> Response:
         """Вернуть результаты и сохранить непустую фразу поиска."""
         serializer = SearchQuerySerializer(data=request.query_params)
         serializer.is_valid(raise_exception=True)
@@ -59,7 +62,7 @@ class ListingListView(ListAPIView):
 
         return response
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Listing]:
         """Вычислить все показатели при сортировке по одному из них."""
         queryset = super().get_queryset()
 
@@ -100,7 +103,7 @@ class ListingListView(ListAPIView):
 
 # get_view_visitor определяет посетителя и при необходимости устанавливает cookie;
 # используется далее в ListingDetailView.retrieve
-def get_view_visitor(request, response):
+def get_view_visitor(request: Request, response: Response) -> str:
     """Вернуть идентификатор аккаунта или анонимного браузера."""
     if request.user.is_authenticated:
         return f"user:{request.user.pk}"
@@ -143,7 +146,7 @@ class ListingDetailView(RetrieveAPIView):
         .select_related("user", "city__state", "city_district")
     )
 
-    def retrieve(self, request, *args, **kwargs):
+    def retrieve(self, request: Request, *args: object, **kwargs: object) -> Response:
         """Показать объявление и учесть не повторный просмотр."""
         listing = self.get_object()
         response = Response(self.get_serializer(listing).data)

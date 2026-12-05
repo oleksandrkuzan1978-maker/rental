@@ -1,5 +1,6 @@
 """Проверки валидации объявлений и их создания и изменения через API."""
 
+from datetime import timedelta
 from decimal import Decimal
 from io import BytesIO
 from types import SimpleNamespace
@@ -9,6 +10,7 @@ import pytest
 from PIL import Image
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError, transaction
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -151,6 +153,106 @@ def test_partial_update_preserves_other_fields_and_owner(
     for field, value in before.items():
         if field not in {"title", "updated_at"}:
             assert after[field] == value, field
+
+
+def test_listing_review_timeout_defaults_to_half_an_hour(listing):
+    """Значение по умолчанию меньше часа и сохраняется в базе данных."""
+    assert listing.owner_review_time == timedelta(minutes=30)
+    listing.full_clean()
+    listing.save()
+    listing.refresh_from_db()
+    assert listing.owner_review_time == timedelta(minutes=30)
+
+
+@pytest.mark.parametrize("timeout", [
+    timedelta(seconds=59), timedelta(hours=48, seconds=1),
+])
+def test_listing_review_timeout_is_validated(listing, timeout):
+    """Проверка модели отклоняет продолжительность за границами диапазона."""
+    listing.owner_review_time = timeout
+    with pytest.raises(ValidationError) as error:
+        listing.full_clean()
+    assert "owner_review_time" in error.value.message_dict
+
+
+@pytest.mark.parametrize("timeout", [
+    timedelta(seconds=59), timedelta(hours=48, seconds=1),
+])
+def test_database_rejects_invalid_review_timeout(listing, timeout):
+    """Ограничение базы данных действует и при обходе full_clean()."""
+    listing.save()
+    with pytest.raises(IntegrityError), transaction.atomic():
+        Listing.all_objects.filter(pk=listing.pk).update(owner_review_time=timeout)
+    listing.refresh_from_db()
+    assert listing.owner_review_time == timedelta(minutes=30)
+
+
+def test_owner_can_set_review_timeout_on_creation(owner_client):
+    response = owner_client.post(
+        reverse("listing_create"),
+        {
+            "title": "Draft with custom response time",
+            "property_type": Types.APARTMENT,
+            "owner_review_time": "00:15:00",
+        },
+        format="json",
+    )
+    assert response.status_code == 201, response.data
+    created = Listing.objects.get(pk=response.data["id"])
+    assert created.owner_review_time == timedelta(minutes=15)
+    assert response.data["owner_review_time"] == "00:15:00"
+
+
+@pytest.mark.parametrize("value", ["00:01:00", "00:30:00", "2 00:00:00"])
+def test_owner_can_change_review_timeout(owner_client, listing, value):
+    from django.utils.dateparse import parse_duration
+
+    listing.save()
+    response = owner_client.patch(
+        reverse("listing_update", kwargs={"pk": listing.pk}),
+        {"owner_review_time": value}, format="json",
+    )
+    assert response.status_code == 200, response.data
+    listing.refresh_from_db()
+    assert listing.owner_review_time == parse_duration(value)
+
+
+@pytest.mark.parametrize("value", [
+    "00:00:00", "-00:01:00", "00:00:59", "2 00:00:01", "invalid", None,
+])
+def test_api_rejects_invalid_review_timeout(owner_client, listing, value):
+    listing.save()
+    response = owner_client.patch(
+        reverse("listing_update", kwargs={"pk": listing.pk}),
+        {"owner_review_time": value}, format="json",
+    )
+    assert response.status_code == 400, response.data
+    assert "owner_review_time" in response.data
+    listing.refresh_from_db()
+    assert listing.owner_review_time == timedelta(minutes=30)
+
+
+def test_other_user_cannot_change_review_timeout(listing, listing_context):
+    listing.save()
+    client = APIClient()
+    client.force_authenticate(user=listing_context.other)
+    response = client.patch(
+        reverse("listing_update", kwargs={"pk": listing.pk}),
+        {"owner_review_time": "12:00:00"}, format="json",
+    )
+    assert response.status_code == 404
+    listing.refresh_from_db()
+    assert listing.owner_review_time == timedelta(minutes=30)
+
+
+def test_public_listing_list_includes_review_timeout(owner_client, listing):
+    listing.status = ListingStatus.PUBLISHED
+    listing.owner_review_time = timedelta(minutes=15)
+    listing.full_clean()
+    listing.save()
+    response = owner_client.get(reverse("listing_list"))
+    assert response.status_code == 200, response.data
+    assert response.data["results"][0]["owner_review_time"] == "00:15:00"
 
 
 @pytest.fixture

@@ -1,5 +1,10 @@
 """Пагинация списков в REST API проекта rental."""
 
+from __future__ import annotations
+
+from typing import Any
+
+
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
@@ -10,7 +15,7 @@ class RentalPageNumberPagination(PageNumberPagination):
     page_size_query_param = 'page_size'
     max_page_size = 20
 
-    def get_paginated_response(self, data):
+    def get_paginated_response(self, data: list[Any]) -> Response:
         """Вернуть данные страницы, её номер, размеры и ссылки."""
         return Response({
             'count': self.page.paginator.count,

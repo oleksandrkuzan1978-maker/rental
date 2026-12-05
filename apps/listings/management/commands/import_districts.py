@@ -3,6 +3,14 @@
 Используйте команду python manage.py import_districts --file ПУТЬ_К_ZIP.
 """
 
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping
+from typing import Any
+
+from django.core.management.base import CommandParser
+
+
 import csv
 from io import TextIOWrapper
 from pathlib import PurePosixPath
@@ -19,12 +27,12 @@ class Command(BaseCommand):
 
     help = "Import districts from the BKG GN250 CSV archive."
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser: CommandParser) -> None:
         """Добавить обязательный параметр --file с путём к архиву GN250."""
         parser.add_argument("--file", required=True)
 
     @transaction.atomic
-    def handle(self, *args, **options):
+    def handle(self, *args: str, **options: Any) -> None:
         """Прочитать GN250.CSV из архива и импортировать районы в транзакции.
 
         Вывести число обработанных записей и сообщить о строках без города.
@@ -66,7 +74,9 @@ class Command(BaseCommand):
             f"Created: {created}. Existing rows processed: {found}."
         ))
 
-    def import_rows(self, source, cities):
+    def import_rows(
+        self, source: Iterable[str], cities: Mapping[str, int],
+    ) -> tuple[int, int, list[str]]:
         """Добавить или обновить районы из открытого CSV.
 
         Параметр cities сопоставляет AGS с первичными ключами городов.

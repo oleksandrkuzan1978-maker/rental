@@ -1,3 +1,9 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from django.http import HttpRequest, HttpResponseBase
+
 import logging
 from time import perf_counter
 
@@ -12,7 +18,7 @@ class RequestLoggingMiddleware:
 
        Логи записываются с уровнем INFO через логгер 'http'.
        """
-    def __init__(self, get_response):
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponseBase]) -> None:
         """ Инициализирует middleware.
                 Args:
                     get_response: Следующий middleware или обработчик Django,
@@ -20,7 +26,7 @@ class RequestLoggingMiddleware:
                 """
         self.get_response = get_response
 
-    def __call__(self, request):
+    def __call__(self, request: HttpRequest) -> HttpResponseBase:
         """Записать результат запроса и время его обработки."""
         started = perf_counter()
         response = self.get_response(request)

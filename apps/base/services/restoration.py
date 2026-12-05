@@ -1,5 +1,11 @@
 """Восстановление мягко удалённых записей."""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+from uuid import UUID
+
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -16,8 +22,16 @@ from apps.users.models import User
 
 from .access import lock_active_user, require_superuser
 
+if TYPE_CHECKING:
+    from django.contrib.auth.models import AnonymousUser
 
-def _check_restore_permission(*, obj, owner_id, actor):
+    from apps.base.models import SoftDeleteModel
+
+
+
+def _check_restore_permission(
+    *, obj: SoftDeleteModel, owner_id: UUID, actor: User,
+) -> None:
     """Allow owners to restore records unless deletion requires a superuser."""
     if actor.is_superuser:
         return
@@ -27,7 +41,7 @@ def _check_restore_permission(*, obj, owner_id, actor):
         raise PermissionDenied(_("Only a superuser can restore this record."))
 
 
-def _check_file(attachment):
+def _check_file(attachment: ListingFile) -> None:
     """Проверить наличие восстанавливаемого файла в хранилище."""
     if (
         not attachment.file.name
@@ -39,7 +53,12 @@ def _check_file(attachment):
 
 
 @transaction.atomic
-def restore_object(*, obj, actor, warnings=None):
+def restore_object(
+    *,
+    obj: SoftDeleteModel,
+    actor: User | AnonymousUser | None,
+    warnings: list[dict[str, str]] | None = None,
+) -> SoftDeleteModel:
     """Восстановить запись с проверкой прав и связанных объектов.
 
     Аккаунт восстанавливает суперпользователь, остальные записи —

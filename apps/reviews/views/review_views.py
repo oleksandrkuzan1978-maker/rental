@@ -1,6 +1,9 @@
 """Просмотр, создание и редактирование отзывов."""
 
-from django.db.models import Q
+from __future__ import annotations
+
+
+from django.db.models import Q, QuerySet
 from django.shortcuts import get_object_or_404
 
 from rest_framework.generics import (
@@ -29,7 +32,7 @@ class ListingReviewListView(ListAPIView):
     permission_classes = [AllowAny]
     filter_backends = []
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Review]:
         """Проверить доступность объявления и получить его отзывы."""
         listing = get_object_or_404(
             Listing.objects,
@@ -54,7 +57,7 @@ class ReviewDetailView(RetrieveAPIView):
     permission_classes = [IsAuthenticated]
     filter_backends = []
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Review]:
         if getattr(self, "swagger_fake_view", False):
             return Review.objects.none()
         return (
@@ -77,7 +80,7 @@ class ReviewUpdateView(UpdateAPIView):
     serializer_class = ReviewUpdateSerializer
     filter_backends = []
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Review]:
         """Разрешить редактирование собственных неудалённых отзывов."""
         if getattr(self, "swagger_fake_view", False):
             return Review.objects.none()
