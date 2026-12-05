@@ -1,4 +1,5 @@
-"""Операции с вложениями объявлений."""
+# Операции с вложениями объявлений.
+"""Validate and save listing attachments with consistent record locks."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -20,7 +21,8 @@ if TYPE_CHECKING:
 
 @transaction.atomic
 def save_listing_file(*, attachment: ListingFile) -> ListingFile:
-    """Сохранить неудалённое вложение с проверкой состояния и лимита."""
+    # Сохранить неудалённое вложение с проверкой состояния и лимита.
+    """Lock the owner and listing before saving an attachment from the admin workflow."""
     #блокировка аккаунта владельца
     owner_id = Listing.all_objects.values_list(
         "user_id", flat=True,
@@ -38,9 +40,25 @@ def save_listing_file(*, attachment: ListingFile) -> ListingFile:
 def _save_locked_listing_file(
     *, listing: Listing, attachment: ListingFile,
 ) -> ListingFile:
-    """Сохранить вложение после блокировки владельца и объявления.
+    # Сохранить вложение после блокировки владельца и объявления.
+    #
+    # Вызывать только внутри транзакции с уже полученными блокировками.
+    """Validate and save an attachment while its owner and listing are locked.
 
-    Вызывать только внутри транзакции с уже полученными блокировками.
+    Call only within the transaction that acquired those locks. Existing
+    attachments are locked after the listing. Account storage is checked only
+    when new file content is being uploaded, not when a title is changed.
+
+    Args:
+        listing: The listing whose database row is already locked.
+        attachment: The new or edited attachment to validate and save.
+
+    Returns:
+        The saved attachment.
+
+    Raises:
+        ValidationError: Deletion state, limits, missing content, or file validation
+            prevents the attachment from being saved.
     """
     if listing.deleted_at is not None:
         raise ValidationError(
@@ -93,7 +111,8 @@ def _save_locked_listing_file(
 def add_listing_file(
     *, actor: User, listing_id: UUID | str, title: str, uploaded_file: File,
 ) -> ListingFile:
-    """Добавить файл в собственное объявление активного пользователя."""
+    # Добавить файл в собственное объявление активного пользователя.
+    """Upload an attachment to a listing owned by the active requesting user."""
     actor = lock_active_user(user=actor)
 
     listing = Listing.all_objects.select_for_update().get(
@@ -114,7 +133,16 @@ def add_listing_file(
 
 
 def _check_storage_quota(*, user_id: UUID | str, uploaded_file: File) -> None:
-    """Проверить объём файлов аккаунта, включая мягко удалённые."""
+    # Проверить объём файлов аккаунта, включая мягко удалённые.
+    """Check account storage usage before accepting new file content.
+
+    Call while the owner's account row is locked so uploads share a consistent
+    quota check. Include soft-deleted attachments, but skip files missing from
+    storage.
+
+    Raises:
+        ValidationError: Existing files plus the upload exceed the account quota.
+    """
     used_size = 0
 
     attachments = ListingFile.all_objects.filter(

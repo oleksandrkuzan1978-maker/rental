@@ -1,4 +1,5 @@
-"""Модель бронирования и допустимые статусы заявки."""
+# Модель бронирования и допустимые статусы заявки.
+"""Store booking requests, guest counts, decisions, and review deadlines."""
 
 from __future__ import annotations
 
@@ -16,7 +17,8 @@ from apps.bookings.utils.choices import Status, DecisionReason
 
 
 class Booking(UUIDModel, TimeStampModel, SoftDeleteModel):
-    """Заявка арендатора на проживание с датами, стоимостью и статусом."""
+    # Заявка арендатора на проживание с датами, стоимостью и статусом.
+    """Store a tenant's request for a dated stay and its processing result."""
 
     Status = Status
 
@@ -59,7 +61,8 @@ class Booking(UUIDModel, TimeStampModel, SoftDeleteModel):
 
 
     class Meta(SoftDeleteModel.Meta):
-        """Порядок выдачи, ограничение дат и индекс для поиска бронирований."""
+        # Порядок выдачи, ограничение дат и индекс для поиска бронирований.
+        """Configure the model's database representation and display settings."""
 
         db_table = 'bookings'
         verbose_name = _('Booking')
@@ -92,8 +95,10 @@ class Booking(UUIDModel, TimeStampModel, SoftDeleteModel):
 
     @property
     def guests_count(self) -> int:
-        """Общее количество проживающих."""
+        # Общее количество проживающих.
+        """Return the total number of adults and children."""
         return self.adults + self.children
 
     def __str__(self) -> str:
+        """Return the booking UUID and current status."""
         return f"Booking: {self.pk}, {self.status}"

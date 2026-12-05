@@ -1,4 +1,5 @@
-"""Модель отзыва и проверки его связи с бронированием."""
+# Модель отзыва и проверки его связи с бронированием.
+"""Store tenant reviews linked to individual bookings."""
 from django.core.validators import MinValueValidator, MaxValueValidator, MaxLengthValidator
 from django.db import models
 from django.db.models import Q
@@ -11,7 +12,8 @@ from apps.bookings.models import Booking
 
 
 class Review(UUIDModel, TimeStampModel, SoftDeleteModel):
-    """Отзыв арендатора с оценкой и необязательным комментарием."""
+    # Отзыв арендатора с оценкой и необязательным комментарием.
+    """Store one booking review with a rating and an optional written comment."""
 
     booking = models.OneToOneField(Booking, on_delete=models.CASCADE
                                    , related_name='reviews'
@@ -22,7 +24,8 @@ class Review(UUIDModel, TimeStampModel, SoftDeleteModel):
                                , verbose_name=_('Comment'))
 
     class Meta(SoftDeleteModel.Meta):
-        """Настройки таблицы, сортировки и ограничения оценки от 1 до 5."""
+        # Настройки таблицы, сортировки и ограничения оценки от 1 до 5.
+        """Configure the model's database representation and display settings."""
 
         db_table = 'reviews'
         constraints = [models.CheckConstraint(condition=Q(rating__gte=1, rating__lte=5)

@@ -1,4 +1,5 @@
-"""Публичные операции бронирования."""
+# Публичные операции бронирования.
+"""Expose the public booking-service operations."""
 
 from .state import lock_booking
 from .creation import create_booking

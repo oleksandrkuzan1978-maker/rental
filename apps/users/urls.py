@@ -1,3 +1,5 @@
+"""Route the current-user profile and email-change endpoints."""
+
 from django.urls import path
 from .views import CurrentUserView, ChangeEmailView
 

@@ -1,4 +1,5 @@
-"""Мягкое удаление и восстановление отзывов."""
+# Мягкое удаление и восстановление отзывов.
+"""Soft-delete, restore, and list deleted reviews owned by the current user."""
 
 from __future__ import annotations
 
@@ -17,7 +18,9 @@ from ..serializers import ReviewSerializer
 
 
 class ReviewDeleteView(SoftDeleteMixin, DestroyAPIView):
-    """Мягко удалить собственный отзыв."""
+    # Мягко удалить собственный отзыв.
+    """Soft-delete the current user's review through the shared deletion service."""
+
     not_found_exceptions = (Review.DoesNotExist, Booking.DoesNotExist)
     not_found_message = "Review or booking not found."
 
@@ -25,14 +28,17 @@ class ReviewDeleteView(SoftDeleteMixin, DestroyAPIView):
     filter_backends = []
 
     def get_queryset(self) -> QuerySet[Review]:
-        """Выбрать собственные неудалённые отзывы."""
+        # Выбрать собственные неудалённые отзывы.
+        """Return undeleted reviews for the current user's bookings."""
         if getattr(self, "swagger_fake_view", False):
             return Review.objects.none()
         return Review.objects.filter(booking__user=self.request.user)
 
 
 class ReviewRestoreView(RestoreMixin, GenericAPIView):
-    """Восстановить собственный мягко удалённый отзыв."""
+    # Восстановить собственный мягко удалённый отзыв.
+    """Restore the current user's deleted review through the shared restoration service."""
+
     not_found_exceptions = (Review.DoesNotExist, Booking.DoesNotExist)
     not_found_message = "Review or booking not found."
 
@@ -41,7 +47,8 @@ class ReviewRestoreView(RestoreMixin, GenericAPIView):
     filter_backends = []
 
     def get_queryset(self) -> QuerySet[Review]:
-        """Выбрать собственные удалённые отзывы."""
+        # Выбрать собственные удалённые отзывы.
+        """Return deleted reviews for the current user's bookings."""
         if getattr(self, "swagger_fake_view", False):
             return Review.objects.none()
         return Review.deleted_objects.filter(
@@ -50,13 +57,15 @@ class ReviewRestoreView(RestoreMixin, GenericAPIView):
 
 
 class MyDeletedReviewListView(ListAPIView):
-    """Вернуть собственные мягко удалённые отзывы."""
+    # Вернуть собственные мягко удалённые отзывы.
+    """List the current user's soft-deleted reviews."""
 
     serializer_class = ReviewSerializer
     filter_backends = []
 
     def get_queryset(self) -> QuerySet[Review]:
-        """Получить удалённые отзывы с заранее загруженным автором."""
+        # Получить удалённые отзывы с заранее загруженным автором.
+        """Return the user's deleted reviews with their author details."""
         return (
             Review.deleted_objects
             .filter(booking__user=self.request.user)

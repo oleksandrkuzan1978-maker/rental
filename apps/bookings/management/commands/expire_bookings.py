@@ -1,4 +1,5 @@
-"""Автоматическое отклонение просроченных заявок."""
+# Автоматическое отклонение просроченных заявок.
+"""Process overdue owner-review requests and bookings eligible for completion."""
 
 from __future__ import annotations
 
@@ -21,9 +22,12 @@ logger = logging.getLogger(__name__)
 # Для ручного запуска можно командную строку: python manage.py expire_bookings
 
 class Command(BaseCommand):
-    """Обработать порцию заявок с истёкшим сроком рассмотрения."""
+    # Обработать порцию заявок с истёкшим сроком рассмотрения.
+    """Process bounded batches of expired requests and completed stays."""
+
     def handle(self, *args: str, **options: Any) -> None:
-        """Выбрать просроченные заявки и обработать каждую отдельно."""
+        # Выбрать просроченные заявки и обработать каждую отдельно.
+        """Reject overdue requests, complete eligible stays, and report database failures."""
 
         booking_ids = list(
             Booking.objects.filter(

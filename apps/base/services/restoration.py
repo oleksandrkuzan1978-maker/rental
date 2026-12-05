@@ -1,4 +1,5 @@
-"""Восстановление мягко удалённых записей."""
+# Восстановление мягко удалённых записей.
+"""Restore soft-deleted records after checking ownership and dependencies."""
 
 from __future__ import annotations
 
@@ -42,7 +43,8 @@ def _check_restore_permission(
 
 
 def _check_file(attachment: ListingFile) -> None:
-    """Проверить наличие восстанавливаемого файла в хранилище."""
+    # Проверить наличие восстанавливаемого файла в хранилище.
+    """Require a stored file to exist before restoring its attachment."""
     if (
         not attachment.file.name
         or not attachment.file.storage.exists(attachment.file.name)
@@ -59,11 +61,28 @@ def restore_object(
     actor: User | AnonymousUser | None,
     warnings: list[dict[str, str]] | None = None,
 ) -> SoftDeleteModel:
-    """Восстановить запись с проверкой прав и связанных объектов.
+    # Восстановить запись с проверкой прав и связанных объектов.
+    #
+    # Аккаунт восстанавливает суперпользователь, остальные записи —
+    # их владелец или суперпользователь с учётом запрета восстановления.
+    # Вернуть актуальный объект из базы данных.
+    """Restore a deleted record after checking ownership and dependencies.
 
-    Аккаунт восстанавливает суперпользователь, остальные записи —
-    их владелец или суперпользователь с учётом запрета восстановления.
-    Вернуть актуальный объект из базы данных.
+    Accounts require a superuser. Restored listings remain paused, and restored
+    bookings keep their historical status instead of being submitted again.
+
+    Args:
+        obj: The record to restore.
+        actor: The user requesting restoration.
+        warnings: Optional list to receive IDs and titles of missing attachments.
+
+    Returns:
+        The current record loaded and restored within the transaction.
+
+    Raises:
+        PermissionDenied: The actor cannot restore the record.
+        ValidationError: A dependency, file limit, or review-period rule blocks it.
+        TypeError: The model does not support restoration.
     """
     actor = lock_active_user(user=actor)
 

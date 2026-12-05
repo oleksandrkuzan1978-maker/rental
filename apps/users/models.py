@@ -1,4 +1,5 @@
-"""Модель пользователя с входом по email и дополнительными данными профиля."""
+# Модель пользователя с входом по email и дополнительными данными профиля.
+"""Store email-based user accounts, contact details, and Django permissions."""
 
 from __future__ import annotations
 
@@ -12,7 +13,9 @@ from .utils.validators import phone_validator
 
 
 class User(AbstractBaseUser, PermissionsMixin, TimeStampModel, UUIDModel, SoftDeleteModel):
-    """Аккаунт с входом по email, контактными данными и правами Django."""
+    # Аккаунт с входом по email, контактными данными и правами Django.
+    """Represent an email-based account with profile details and soft-deletion support."""
+
     name = models.CharField(_("name"), max_length=40)
     email = models.EmailField(_("email address"), max_length=150, unique=True)
     phone = models.CharField(max_length=21, blank=True, validators=[phone_validator])
@@ -29,7 +32,8 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampModel, UUIDModel, SoftDe
     all_objects = AllUserManager()
 
     class Meta(SoftDeleteModel.Meta):
-        """Порядок выдачи аккаунтов и ограничение мягкого удаления."""
+        # Порядок выдачи аккаунтов и ограничение мягкого удаления.
+        """Configure the model's database representation and display settings."""
 
         db_table = "users"
         verbose_name = _("user")
@@ -45,6 +49,7 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampModel, UUIDModel, SoftDe
     #     return self.groups.filter(name=role).exists()
 
     def __str__(self) -> str:
-        """Вернуть имя пользователя."""
+        # Вернуть имя пользователя.
+        """Return the user's display name."""
         return f"{self.name}"
 

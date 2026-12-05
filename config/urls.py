@@ -1,4 +1,5 @@
-"""Маршруты главной страницы и административного сайта проекта."""
+# Маршруты главной страницы и административного сайта проекта.
+"""Route the home page, admin site, API documentation, and versioned API endpoints."""
 
 from django.contrib import admin
 from django.urls import path, include

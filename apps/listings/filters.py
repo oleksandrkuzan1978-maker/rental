@@ -1,4 +1,5 @@
-"""Фильтрация объявлений по местоположению и параметрам жилья."""
+# Фильтрация объявлений по местоположению и параметрам жилья.
+"""Filter listings by location, accommodation details, and numeric ranges."""
 
 from __future__ import annotations
 
@@ -14,10 +15,12 @@ from .utils.validators import validate_plz
 
 # проверка параметров фильтрации через форму проще чем через сериализатор
 class ListingFilterForm(forms.Form):
-    """Проверить согласованность границ поисковых диапазонов."""
+    # Проверить согласованность границ поисковых диапазонов.
+    """Validate the lower and upper bounds of listing-search ranges."""
 
     def clean(self) -> dict[str, Any]:
-        """Запретить минимальное значение больше максимального."""
+        # Запретить минимальное значение больше максимального.
+        """Reject a maximum price or room count that is below its matching minimum."""
         cleaned_data = super().clean()
 
         for lower, upper in (
@@ -41,7 +44,8 @@ class ListingFilterForm(forms.Form):
 
 
 class ListingFilter(filters.FilterSet):
-    """Фильтры публичного списка объявлений."""
+    # Фильтры публичного списка объявлений.
+    """Define location, accommodation, price, capacity, and pet filters."""
 
     state = filters.CharFilter(
         field_name="city__state_id",
@@ -78,7 +82,8 @@ class ListingFilter(filters.FilterSet):
 
 
     class Meta:
-        """Модель, стандартные фильтры и проверка диапазонов."""
+        # Модель, стандартные фильтры и проверка диапазонов.
+        """Select the listing model, standard filters, and range-validation form."""
 
         model = Listing
         form = ListingFilterForm

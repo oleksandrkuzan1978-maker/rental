@@ -1,4 +1,5 @@
-"""Маршруты поисковой статистики."""
+# Маршруты поисковой статистики.
+"""Route popular-search and personal search-history API requests."""
 
 from django.urls import path
 from .views import MySearchHistoryListView, PopularSearchListView

@@ -1,4 +1,5 @@
-"""API-тесты прав доступа, мягкого удаления и восстановления."""
+# API-тесты прав доступа, мягкого удаления и восстановления.
+"""Test API ownership rules, soft deletion, restoration, and booking deadlines."""
 
 from datetime import datetime, timedelta
 from io import BytesIO
@@ -24,12 +25,14 @@ from apps.users.models import User
 
 @pytest.fixture
 def api_client():
+    """Return an unauthenticated API client for the current test."""
     return APIClient()
 
 
 @pytest.fixture
 def api_data(db):
-    """Подготовить владельца, арендатора, объявление и заявку."""
+    # Подготовить владельца, арендатора, объявление и заявку.
+    """Create users, a listing, and a request shared by deletion scenarios."""
     owner = User.objects.create_user(
         name="Owner",
         email="owner@example.com",
@@ -67,7 +70,8 @@ def api_data(db):
     params=["listing", "booking", "file", "review"],
 )
 def resource(request, api_data, settings, tmp_path):
-    """Подготовить объект и пользователя, имеющего право его удалить."""
+    # Подготовить объект и пользователя, имеющего право его удалить.
+    """Create an owned test resource and its deletion and restoration URLs."""
     settings.MEDIA_ROOT = str(tmp_path)
 
     if request.param == "listing":
@@ -122,6 +126,7 @@ def resource(request, api_data, settings, tmp_path):
     )
 
 def test_owner_can_soft_delete_and_restore(api_client, resource):
+    """Verify that an owner can hide and restore each supported resource."""
     obj = resource.obj
     model = type(obj)
     api_client.force_authenticate(user=resource.actor)
@@ -157,6 +162,7 @@ def test_other_user_cannot_modify_resource(
     resource,
     operation,
 ):
+    """Verify that another user receives HTTP 404 without changing the resource."""
     obj = resource.obj
     model = type(obj)
 
@@ -184,6 +190,7 @@ def test_anonymous_user_cannot_modify_resource(
     resource,
     operation,
 ):
+    """Verify that unauthenticated requests cannot delete or restore resources."""
     obj = resource.obj
     model = type(obj)
 
@@ -229,6 +236,7 @@ def test_confirmed_booking_deletion_deadline(
     offset,
     expected_status,
 ):
+    """Verify deadline enforcement and cancellation when deleting a confirmed booking."""
     booking = api_data.booking
     booking.status = Status.CONFIRMED
     booking.save(update_fields=["status"])

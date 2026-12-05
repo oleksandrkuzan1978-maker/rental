@@ -1,9 +1,12 @@
+"""Define booking statuses and the reasons for booking decisions."""
+
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 
 class Status(models.TextChoices):
-    """Допустимые статусы бронирования."""
+    # Допустимые статусы бронирования.
+    """List the supported states of a booking request."""
 
     DRAFT = "draft", _("Draft")
     PENDING = "pending", _("Pending")
@@ -14,7 +17,8 @@ class Status(models.TextChoices):
 
 
 class DecisionReason(models.TextChoices):
-    """Причины подтверждения и отклонения заявки."""
+    # Причины подтверждения и отклонения заявки.
+    """Describe why a booking was confirmed, rejected, or cancelled."""
 
     AUTO_CONFIRMED = "auto_confirmed", _("Automatically confirmed")
     OWNER_CONFIRMED = "owner_confirmed", _("Confirmed by the owner")

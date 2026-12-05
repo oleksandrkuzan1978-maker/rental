@@ -1,4 +1,5 @@
-"""Проверка дат бронирования."""
+# Проверка дат бронирования.
+"""Validate booking dates and the deadline for changing confirmed bookings."""
 
 from __future__ import annotations
 
@@ -24,7 +25,8 @@ if TYPE_CHECKING:
 
 
 def _add_months(day: date, months: int) -> date:
-    """Прибавить календарные месяцы с учётом последнего дня месяца."""
+    # Прибавить календарные месяцы с учётом последнего дня месяца.
+    """Add calendar months, clamping the day to the last valid day of the target month."""
     year, month_index = divmod(
         day.year * 12 + day.month - 1 + months,
         12,
@@ -46,7 +48,8 @@ def _add_months(day: date, months: int) -> date:
 
 
 def validate_dates(start_date: date, end_date: date) -> None:
-    """Проверить даты новой заявки по ограничениям проекта."""
+    # Проверить даты новой заявки по ограничениям проекта.
+    """Check arrival, departure, advance-booking, and maximum-stay limits."""
     today = timezone.localdate()
 
     if start_date < today:
@@ -71,7 +74,8 @@ def validate_confirmed_change_deadline(
     *,
     now: datetime | None = None,
 ) -> None:
-    """Проверить срок изменения, отмены и удаления подтверждённой брони."""
+    # Проверить срок изменения, отмены и удаления подтверждённой брони.
+    """Reject changes to a confirmed booking at or after its cancellation deadline."""
     if booking.status != Status.CONFIRMED:
         return
 

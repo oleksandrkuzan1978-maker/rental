@@ -1,4 +1,5 @@
-"""Создание заявки с автоматическим определением результата."""
+# Создание заявки с автоматическим определением результата.
+"""Create booking requests and choose their initial processing result."""
 
 from __future__ import annotations
 
@@ -37,7 +38,33 @@ def create_booking(
     show_phone: bool = True,
     show_email: bool = True,
 ) -> Booking:
-    """Создать заявку и определить результат до первого сохранения."""
+    # Создать заявку и определить результат до первого сохранения.
+    """Create a draft or process a new booking request atomically.
+
+    Lock the active user and listing before choosing the result. A pending
+    request does not reserve dates; only a confirmed booking occupies them.
+
+    Args:
+        user: The tenant creating the request.
+        listing_id: The listing to book.
+        status: The requested initial state, either draft or pending.
+        start_date: The arrival date.
+        end_date: The departure date.
+        description: Optional comments, required for special conditions.
+        adults: The number of adults staying.
+        children: The number of children staying.
+        has_pets: Whether the guests bring pets.
+        requires_owner_approval: Whether special conditions need manual approval.
+        show_phone: Whether the tenant permits their phone number to be shown.
+        show_email: Whether the tenant permits their email address to be shown.
+
+    Returns:
+        The saved draft, pending, confirmed, or rejected booking request.
+
+    Raises:
+        PermissionDenied: The user is not an available authenticated account.
+        ValidationError: The status, listing, or request data is invalid.
+    """
 
     if status not in (Status.DRAFT, Status.PENDING):
         raise ValidationError({"status": _("Only draft or pending can be requested.")})

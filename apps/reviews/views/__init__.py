@@ -1,4 +1,5 @@
-"""Представления API отзывов."""
+# Представления API отзывов.
+"""Expose review retrieval, editing, deletion, and restoration views."""
 
 from .review_views import (
     ListingReviewListView,

@@ -1,4 +1,5 @@
-"""API-тесты изменения профиля, телефона и email."""
+# API-тесты изменения профиля, телефона и email.
+"""Test profile edits, phone normalization, and password-protected email changes."""
 
 import pytest
 from django.urls import reverse
@@ -12,6 +13,7 @@ PASSWORD = "TestPassword123!"
 
 @pytest.fixture
 def profile_user(db):
+    """Create a user with a known password and existing contact details."""
     return User.objects.create_user(
         name="Original name", email="user@example.com", password=PASSWORD,
         phone="+442083661177",
@@ -20,7 +22,8 @@ def profile_user(db):
 
 @pytest.fixture
 def profile_client(profile_user, settings, request):
-    """Подготовить авторизованный клиент с отдельным кешем лимитов."""
+    # Подготовить авторизованный клиент с отдельным кешем лимитов.
+    """Return an authenticated API client with an isolated rate-limit cache."""
     settings.CACHES = {
         "default": {
             "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
@@ -33,6 +36,7 @@ def profile_client(profile_user, settings, request):
 
 
 def test_name_change_preserves_phone_and_email(profile_client, profile_user):
+    """Change the user's name without overwriting their phone number or email address."""
     original_phone, original_email = profile_user.phone, profile_user.email
     response = profile_client.patch(
         reverse("user_me"), {"name": "Updated name"}, format="json",
@@ -45,6 +49,7 @@ def test_name_change_preserves_phone_and_email(profile_client, profile_user):
 
 
 def test_national_phone_is_saved_in_international_format(profile_client, profile_user):
+    """Normalize a national phone number using its selected country and save E.164 format."""
     response = profile_client.patch(
         reverse("user_me"),
         {"phone": "020 7946 0018", "phone_country": "GB"},
@@ -58,6 +63,7 @@ def test_national_phone_is_saved_in_international_format(profile_client, profile
 
 
 def test_invalid_phone_is_rejected_without_changes(profile_client, profile_user):
+    """Reject an invalid phone number without changing the account."""
     before = User.all_objects.filter(pk=profile_user.pk).values().get()
     response = profile_client.patch(
         reverse("user_me"), {"phone": "123", "phone_country": "GB"}, format="json",
@@ -68,6 +74,7 @@ def test_invalid_phone_is_rejected_without_changes(profile_client, profile_user)
 
 
 def test_phone_can_be_cleared(profile_client, profile_user):
+    """Allow the user to clear their phone number with an empty string."""
     response = profile_client.patch(
         reverse("user_me"), {"phone": ""}, format="json",
     )
@@ -81,6 +88,7 @@ def test_phone_can_be_cleared(profile_client, profile_user):
 def test_email_change_requires_correct_password(
     profile_client, profile_user, current_password,
 ):
+    """Reject an email change when the current password is absent or incorrect."""
     before = User.all_objects.filter(pk=profile_user.pk).values().get()
     data = {"email": "new@example.com"}
     if current_password is not None:
@@ -92,6 +100,7 @@ def test_email_change_requires_correct_password(
 
 
 def test_email_change_with_correct_password_succeeds(profile_client, profile_user):
+    """Normalize and save a new email without changing other account data."""
     original_name, original_phone = profile_user.name, profile_user.phone
     response = profile_client.post(
         reverse("change_email"),
@@ -109,6 +118,7 @@ def test_email_change_with_correct_password_succeeds(profile_client, profile_use
 
 
 def test_email_taken_in_another_case_is_rejected(profile_client, profile_user):
+    """Reject an email already used by another account regardless of letter casing."""
     User.objects.create_user(name="Other", email="taken@example.com", password=PASSWORD)
     before = User.all_objects.filter(pk=profile_user.pk).values().get()
     response = profile_client.post(

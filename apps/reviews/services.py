@@ -1,4 +1,5 @@
-"""Создание и редактирование отзывов."""
+# Создание и редактирование отзывов.
+"""Create and update reviews for completed bookings within the allowed period."""
 
 from __future__ import annotations
 
@@ -23,12 +24,14 @@ if TYPE_CHECKING:
 
 
 def is_booking_tenant(*, user: User | AnonymousUser, booking: Booking) -> bool:
-    """Проверить, что пользователь является арендатором брони."""
+    # Проверить, что пользователь является арендатором брони.
+    """Return whether an authenticated user is the tenant of the booking."""
     return user.is_authenticated and booking.user_id == user.pk
 
 
 def _validate_review_booking(*, user: User, booking: Booking) -> None:
-    """Проверить право создания или редактирования отзыва."""
+    # Проверить право создания или редактирования отзыва.
+    """Require an owned, undeleted, completed booking within the review period."""
     if not is_booking_tenant(user=user, booking=booking):
         raise PermissionDenied(
             _("You can only manage reviews for your own bookings.")
@@ -51,7 +54,8 @@ def _validate_review_booking(*, user: User, booking: Booking) -> None:
 def create_review(
     *, user: User, booking_id: UUID | str, rating: int, comment: str = "",
 ) -> Review:
-    """Создать отзыв на собственную завершённую бронь."""
+    # Создать отзыв на собственную завершённую бронь.
+    """Create a validated review for the user's own completed booking."""
     user = lock_active_user(user=user)
 
     booking = Booking.all_objects.select_for_update().get(
@@ -75,7 +79,8 @@ def create_review(
 def update_review(
     *, user: User, review_id: UUID | str, rating: int, comment: str = "",
 ) -> Review:
-    """Изменить собственный неудалённый отзыв."""
+    # Изменить собственный неудалённый отзыв.
+    """Update an owned, undeleted review while holding booking and review locks."""
     user = lock_active_user(user=user)
 
     reference = Review.all_objects.only("booking_id").get(

@@ -1,3 +1,5 @@
+"""Issue JWT pairs and blacklist recorded refresh tokens."""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -10,15 +12,22 @@ if TYPE_CHECKING:
 
 
 def get_tokens_for_user(user: User) -> dict[str, str]:
-    """Создаёт пару JWT-токенов для пользователя.
+    # Создаёт пару JWT-токенов для пользователя.
+    #
+    # Args:
+    #     user: Пользователь, для которого выпускаются токены.
+    #
+    # Returns:
+    #     Словарь со строковыми значениями токена доступа (`access`)
+    #     и токена обновления (`refresh`).
+    """Issue an access token and a refresh token for the given user.
 
-        Args:
-            user: Пользователь, для которого выпускаются токены.
+    Args:
+        user: The account for which tokens are issued.
 
-        Returns:
-            Словарь со строковыми значениями токена доступа (`access`)
-            и токена обновления (`refresh`).
-        """
+    Returns:
+        A dictionary containing the access and refresh token strings.
+    """
     refresh = RefreshToken.for_user(user)
     return {
         'access': str(refresh.access_token),
@@ -26,13 +35,20 @@ def get_tokens_for_user(user: User) -> dict[str, str]:
     }
 
 def blacklist_all_tokens(user: User) -> None:
-    """Добавляет все зарегистрированные токены обновления пользователя в чёрный список.
+    # Добавляет все зарегистрированные токены обновления пользователя в чёрный список.
+    #
+    # Повторный вызов не создаёт дубликатов. Уже выданные токены доступа
+    # остаются действительными до истечения срока действия.
+    #
+    # Args:
+    #     user: Пользователь, чьи токены обновления нужно отозвать.
+    """Blacklist every recorded refresh token belonging to the user.
 
-        Повторный вызов не создаёт дубликатов. Уже выданные токены доступа
-        остаются действительными до истечения срока действия.
+    Repeated calls do not create duplicate blacklist entries. Already issued
+    access tokens remain valid until their own expiry time.
 
-        Args:
-            user: Пользователь, чьи токены обновления нужно отозвать.
-        """
+    Args:
+        user: The account whose recorded refresh tokens should be revoked.
+    """
     for token in OutstandingToken.objects.filter(user=user):
         BlacklistedToken.objects.get_or_create(token=token)

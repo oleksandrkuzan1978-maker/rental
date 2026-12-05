@@ -1,4 +1,5 @@
-"""Решение владельца и автоматический отказ по истечении срока."""
+# Решение владельца и автоматический отказ по истечении срока.
+"""Apply owner decisions, expire pending requests, and complete stays."""
 
 from __future__ import annotations
 
@@ -38,7 +39,26 @@ def decide_booking(
     approve: bool,
     listing_id: UUID | None = None,
 ) -> Booking:
-    """Применить решение владельца с проверкой срока и доступности."""
+    # Применить решение владельца с проверкой срока и доступности.
+    """Apply an owner's decision after checking the deadline and stay rules.
+
+    A repeated identical decision returns the existing result. An expired
+    pending request is rejected rather than approved, even if approve is true.
+
+    Args:
+        user: The listing owner making the decision.
+        booking_id: The request to consider.
+        approve: Whether the owner wants to confirm the request.
+        listing_id: Optional listing UUID that the request must belong to.
+
+    Returns:
+        The booking after the owner decision or an automatic deadline rejection.
+
+    Raises:
+        PermissionDenied: The user is unavailable or does not own the listing.
+        ValidationError: The request is deleted or no longer awaits a decision.
+        Booking.DoesNotExist: The request or its expected listing link is absent.
+    """
 
     user = lock_active_user(user=user)
 
@@ -112,7 +132,8 @@ def decide_booking(
 def confirm_booking(
     *, user: User, listing_id: UUID, booking_id: UUID | str,
 ) -> Booking:
-    """Подтвердить бронь от имени явно переданного владельца."""
+    # Подтвердить бронь от имени явно переданного владельца.
+    """Confirm a request for the given listing through the standard owner-decision service."""
     return decide_booking(
         user=user,
         listing_id=listing_id,
@@ -123,7 +144,8 @@ def confirm_booking(
 
 @transaction.atomic
 def expire_booking(*, booking_id: UUID | str) -> Booking:
-    """Отклонить просроченную заявку после проверки под блокировкой."""
+    # Отклонить просроченную заявку после проверки под блокировкой.
+    """Reject a pending request once its saved review deadline has been reached."""
     _, booking = lock_booking(booking_id)
     now = timezone.now()
 
@@ -145,10 +167,26 @@ def expire_booking(*, booking_id: UUID | str) -> Booking:
 def complete_booking(
     *, booking_id: UUID | str, user: User | None = None,
 ) -> Booking:
-    """Завершить бронь автоматически по сроку или вручную владельцем.
+    # Завершить бронь автоматически по сроку или вручную владельцем.
+    #
+    # При переданном user проверить владельца и разрешить досрочное
+    # завершение. Без user завершать только после времени выезда.
+    """Complete a stay automatically or through an explicit owner action.
 
-    При переданном user проверить владельца и разрешить досрочное
-    завершение. Без user завершать только после времени выезда.
+    Automatic processing waits until checkout. An owner may finish a confirmed
+    stay early after check-in; the tenant is then notified after commit.
+
+    Args:
+        booking_id: The booking to complete.
+        user: The owner acting manually, or None for automatic processing.
+
+    Returns:
+        The updated booking, or the unchanged booking when completion is not due.
+
+    Raises:
+        PermissionDenied: A supplied user is unavailable or does not own the listing.
+        ValidationError: Manual completion is invalid for the booking's state or time.
+        Booking.DoesNotExist: The booking cannot be found.
     """
     if user is not None:
         user = lock_active_user(user=user)

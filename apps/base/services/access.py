@@ -1,4 +1,5 @@
-"""Общие проверки прав и блокировка активного пользователя."""
+# Общие проверки прав и блокировка активного пользователя.
+"""Check account permissions and lock active user records."""
 
 from __future__ import annotations
 
@@ -16,7 +17,8 @@ if TYPE_CHECKING:
 
 
 def require_superuser(actor: User | AnonymousUser | None) -> None:
-    """Проверить актуальные права на физическое удаление."""
+    # Проверить актуальные права на физическое удаление.
+    """Require an active, undeleted superuser based on current database permissions."""
     if (
         actor is None
         or not actor.is_authenticated
@@ -33,7 +35,18 @@ def require_superuser(actor: User | AnonymousUser | None) -> None:
 
 
 def lock_active_user(*, user: User | AnonymousUser | None) -> User:
-    """Заблокировать аккаунт внутри транзакции и проверить его доступ."""
+    # Заблокировать аккаунт внутри транзакции и проверить его доступ.
+    """Lock and return an active account inside the caller's transaction.
+
+    Args:
+        user: The requesting account, or an unauthenticated value.
+
+    Returns:
+        The current, undeleted user record with a database row lock.
+
+    Raises:
+        PermissionDenied: The request has no authenticated, available account.
+    """
     if user is None or not user.is_authenticated:
         raise PermissionDenied(_("You must be logged in."))
 

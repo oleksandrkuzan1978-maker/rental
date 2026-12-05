@@ -1,4 +1,5 @@
-"""Валидаторы адресных кодов и вложений, а также построение пути загрузки."""
+# Валидаторы адресных кодов и вложений, а также построение пути загрузки.
+"""Validate address codes and uploaded images and build attachment storage paths."""
 
 from __future__ import annotations
 
@@ -37,7 +38,8 @@ ags_validator = RegexValidator(
 
 # Максимальный размер файла — 5 МиБ
 def validate_file_size(file: File) -> None:
-    """Вызвать ValidationError для файла размером больше 5 МиБ."""
+    # Вызвать ValidationError для файла размером больше 5 МиБ.
+    """Reject files that exceed the configured upload-size limit."""
 
     if file.size > MAX_FILE_SIZE:
         raise ValidationError(
@@ -46,16 +48,17 @@ def validate_file_size(file: File) -> None:
 
 
 def validate_plz(value: str) -> None:
-    """Проверить, что почтовый индекс состоит ровно из пяти цифр."""
+    # Проверить, что почтовый индекс состоит ровно из пяти цифр.
+    """Require a postal code containing exactly five ASCII digits."""
     if not re.fullmatch(r"[0-9]{5}", value):
         raise ValidationError(_("PLZ must contain exactly 5 digits."))
 
 
 def listing_file_upload_to(instance: ListingFile, filename: str) -> str:
-    """Вернуть путь к файлу по UUID владельца, объявления и вложения.
-
-    Расширение берётся из filename и переводится в нижний регистр.
-    """
+    # Вернуть путь к файлу по UUID владельца, объявления и вложения.
+    #
+    # Расширение берётся из filename и переводится в нижний регистр.
+    """Build a UUID-based attachment path while preserving a lowercase file extension."""
     extension = Path(filename).suffix.lower()
     return (
         f"users/{instance.listing.user_id}/"
@@ -65,7 +68,20 @@ def listing_file_upload_to(instance: ListingFile, filename: str) -> str:
 
 
 def validate_image_content(file: File) -> None:
-    """Проверить формат, размеры и целостность изображения."""
+    # Проверить формат, размеры и целостность изображения.
+    """Validate an image's actual content and reset its file position.
+
+    Check that its format matches the extension, dimensions stay within the
+    configured limits, and it is not animated. Verify the file structure, then
+    reopen and decode it to detect damaged image data. File-size validation is
+    handled separately by validate_file_size.
+
+    Args:
+        file: A seekable uploaded or stored file.
+
+    Raises:
+        ValidationError: The image is damaged, unsupported, or outside the limits.
+    """
     formats = {
         ".jpg": "JPEG",
         ".jpeg": "JPEG",

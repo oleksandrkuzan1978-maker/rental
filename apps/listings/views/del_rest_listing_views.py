@@ -1,4 +1,5 @@
-"""Мягкое удаление, восстановление и список удалённых объявлений."""
+# Мягкое удаление, восстановление и список удалённых объявлений.
+"""Soft-delete listings, restore them, and list deleted owner records."""
 
 from __future__ import annotations
 
@@ -14,17 +15,22 @@ from ..serializers import DeletedListingListSerializer, ListingSerializer
 
 
 class MyDeletedListingListView(ListAPIView):
-    """Вернуть собственные мягко удалённые объявления."""
+    # Вернуть собственные мягко удалённые объявления.
+    """List the current user's soft-deleted listings."""
+
     serializer_class = DeletedListingListSerializer
     filter_backends = []
     def get_queryset(self) -> QuerySet[Listing]:
-        """Выбрать удалённые объявления владельца и неудалённые вложения."""
+        # Выбрать удалённые объявления владельца и неудалённые вложения.
+        """Return the user's deleted listings with their location data."""
         return (Listing.deleted_objects.filter(user=self.request.user)
                 .select_related("city", "city_district").order_by("-created_at", "pk"))
 
 
 class ListingDeleteView(SoftDeleteMixin, DestroyAPIView):
-    """Мягко удалить собственное объявление."""
+    # Мягко удалить собственное объявление.
+    """Soft-delete an undeleted listing owned by the current user."""
+
     not_found_exceptions = (Listing.DoesNotExist,)
     not_found_message = "Listing not found."
 
@@ -32,14 +38,17 @@ class ListingDeleteView(SoftDeleteMixin, DestroyAPIView):
     filter_backends = []
 
     def get_queryset(self) -> QuerySet[Listing]:
-        """Ограничить выборку собственными неудалёнными объявлениями."""
+        # Ограничить выборку собственными неудалёнными объявлениями.
+        """Restrict deletion to the current user's undeleted listings."""
         if getattr(self, "swagger_fake_view", False):
             return Listing.objects.none()
         return Listing.objects.filter(user=self.request.user)
 
 
 class ListingRestoreView(ServiceOperationMixin, GenericAPIView):
-    """Восстановить собственное мягко удалённое объявление."""
+    # Восстановить собственное мягко удалённое объявление.
+    """Restore the current user's deleted listing and report missing attachments."""
+
     not_found_exceptions = (Listing.DoesNotExist,)
     not_found_message = "Listing not found."
 
@@ -47,13 +56,15 @@ class ListingRestoreView(ServiceOperationMixin, GenericAPIView):
     filter_backends = []
 
     def get_queryset(self) -> QuerySet[Listing]:
-        """Ограничить выборку собственными удалёнными объявлениями."""
+        # Ограничить выборку собственными удалёнными объявлениями.
+        """Restrict restoration to the current user's deleted listings."""
         if getattr(self, "swagger_fake_view", False):
             return Listing.objects.none()
         return Listing.deleted_objects.filter(user=self.request.user)
 
     def post(self, request: Request, *args: object, **kwargs: object) -> Response:
-        """Восстановить объявление и сообщить об отсутствующих файлах."""
+        # Восстановить объявление и сообщить об отсутствующих файлах.
+        """Restore the listing and return its data with missing-file warnings."""
         listing = self.get_object()
         missing_files = []
 

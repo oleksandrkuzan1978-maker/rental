@@ -1,7 +1,7 @@
-"""Импорт земель и муниципалитетов из справочника Destatis.
-
-Используйте команду python manage.py import_cities --file ПУТЬ_К_XLSX.
-"""
+# Импорт земель и муниципалитетов из справочника Destatis.
+#
+# Используйте команду python manage.py import_cities --file ПУТЬ_К_XLSX.
+"""Import German federal states and municipalities from a Destatis workbook."""
 
 from __future__ import annotations
 
@@ -19,12 +19,14 @@ from apps.listings.models import City, State
 
 
 class Command(BaseCommand):
-    """Команда Django для импорта записей State и City из XLSX."""
+    # Команда Django для импорта записей State и City из XLSX.
+    """Import State and City records from the supported Destatis XLSX directory."""
 
     help = "Import German municipalities from Destatis Excel file"
 
     def add_arguments(self, parser: CommandParser) -> None:
-        """Добавить обязательный параметр --file с путём к XLSX."""
+        # Добавить обязательный параметр --file с путём к XLSX.
+        """Require the path to the municipality workbook through the --file option."""
         parser.add_argument(
             '--file'
             , required=True
@@ -32,11 +34,11 @@ class Command(BaseCommand):
 
     @staticmethod
     def normalize_code(value: Any, length: int) -> str:
-        """Преобразовать значение в целое число и дополнить код нулями слева.
-
-        Параметр length задаёт длину результата. Отсутствующее значение
-        или число за пределами допустимого диапазона вызывает ValueError.
-        """
+        # Преобразовать значение в целое число и дополнить код нулями слева.
+        #
+        # Параметр length задаёт длину результата. Отсутствующее значение
+        # или число за пределами допустимого диапазона вызывает ValueError.
+        """Convert a code to an integer and pad it with zeros to the required length."""
         if value is None:
             raise ValueError("Code cannot be empty")
 
@@ -50,10 +52,10 @@ class Command(BaseCommand):
         return str(number).zfill(length)
 
     def handle(self, *args: str, **options: Any) -> None:
-        """Загрузить земли и муниципалитеты и вывести число обработанных строк.
-
-        Записи добавляются или обновляются в одной транзакции.
-        """
+        # Загрузить земли и муниципалитеты и вывести число обработанных строк.
+        #
+        # Записи добавляются или обновляются в одной транзакции.
+        """Import federal states and municipalities atomically and report processed row counts."""
         file_path = Path(options["file"])
 
         if not file_path.exists():

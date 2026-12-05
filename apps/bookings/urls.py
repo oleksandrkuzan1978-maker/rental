@@ -1,4 +1,5 @@
-"""Маршруты API бронирований."""
+# Маршруты API бронирований.
+"""Route booking creation, listing, decisions, edits, and lifecycle operations."""
 from django.urls import path
 
 from .views import (BookingCreateView,  BookingDecisionView, BookingDetailView, BookingUpdateView,

@@ -1,3 +1,5 @@
+"""Route public reviews, review editing, deletion, and restoration."""
+
 from django.urls import path
 from apps.reviews.views import (ReviewCreateView, ReviewUpdateView,
                                 ReviewDeleteView, ReviewRestoreView,

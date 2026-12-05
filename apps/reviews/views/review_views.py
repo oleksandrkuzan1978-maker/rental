@@ -1,4 +1,5 @@
-"""Просмотр, создание и редактирование отзывов."""
+# Просмотр, создание и редактирование отзывов.
+"""List public reviews and create, retrieve, or edit permitted reviews."""
 
 from __future__ import annotations
 
@@ -26,14 +27,16 @@ from ..serializers import (
 
 
 class ListingReviewListView(ListAPIView):
-    """Вернуть публичные отзывы доступного объявления."""
+    # Вернуть публичные отзывы доступного объявления.
+    """List public reviews for an accessible published listing."""
 
     serializer_class = ReviewSerializer
     permission_classes = [AllowAny]
     filter_backends = []
 
     def get_queryset(self) -> QuerySet[Review]:
-        """Проверить доступность объявления и получить его отзывы."""
+        # Проверить доступность объявления и получить его отзывы.
+        """Verify listing visibility and return its undeleted reviews with author names."""
         listing = get_object_or_404(
             Listing.objects,
             pk=self.kwargs["listing_id"],
@@ -51,13 +54,15 @@ class ListingReviewListView(ListAPIView):
 
 
 class ReviewDetailView(RetrieveAPIView):
-    """Показать отзыв автору или владельцу объявления."""
+    # Показать отзыв автору или владельцу объявления.
+    """Retrieve a review for its author or the owner of the related listing."""
 
     serializer_class = ReviewSerializer
     permission_classes = [IsAuthenticated]
     filter_backends = []
 
     def get_queryset(self) -> QuerySet[Review]:
+        """Allow access to a review's author and the related listing owner."""
         if getattr(self, "swagger_fake_view", False):
             return Review.objects.none()
         return (
@@ -71,17 +76,22 @@ class ReviewDetailView(RetrieveAPIView):
 
 
 class ReviewCreateView(CreateAPIView):
-    """Создать отзыв на собственное завершённое бронирование."""
+    # Создать отзыв на собственное завершённое бронирование.
+    """Create a review through the completed-booking review service."""
+
     serializer_class = ReviewCreateSerializer
 
 
 class ReviewUpdateView(UpdateAPIView):
-    """Изменить оценку и комментарий собственного отзыва."""
+    # Изменить оценку и комментарий собственного отзыва.
+    """Update the current user's own review rating and comment."""
+
     serializer_class = ReviewUpdateSerializer
     filter_backends = []
 
     def get_queryset(self) -> QuerySet[Review]:
-        """Разрешить редактирование собственных неудалённых отзывов."""
+        # Разрешить редактирование собственных неудалённых отзывов.
+        """Restrict review editing to the user's undeleted reviews."""
         if getattr(self, "swagger_fake_view", False):
             return Review.objects.none()
         return Review.objects.filter(booking__user=self.request.user)

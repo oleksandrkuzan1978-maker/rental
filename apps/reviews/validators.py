@@ -1,4 +1,5 @@
-"""Общие проверки правил работы с отзывами."""
+# Общие проверки правил работы с отзывами.
+"""Validate the time window for creating, editing, and restoring reviews."""
 
 from __future__ import annotations
 
@@ -15,7 +16,8 @@ if TYPE_CHECKING:
 
 
 def validate_review_period(booking: Booking) -> None:
-    """Проверить срок создания, изменения или восстановления отзыва."""
+    # Проверить срок создания, изменения или восстановления отзыва.
+    """Require a recorded completion time and an unexpired review period."""
     if booking.decided_at is None:
         raise ValidationError(
             _("The booking completion time is not recorded.")

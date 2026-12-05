@@ -1,4 +1,5 @@
-"""Проверка доступности объявления и условий проживания."""
+# Проверка доступности объявления и условий проживания.
+"""Evaluate listing availability and reasons to reject a stay."""
 
 from __future__ import annotations
 
@@ -15,7 +16,8 @@ if TYPE_CHECKING:
     from apps.listings.models import Listing
 
 def listing_is_available(listing: Listing) -> bool:
-    """Проверить объявление и активность его владельца."""
+    # Проверить объявление и активность его владельца.
+    """Check that a listing is published, configured, and owned by an active user."""
     return (
         listing.status == ListingStatus.PUBLISHED
         and listing.deleted_at is None
@@ -29,7 +31,14 @@ def listing_is_available(listing: Listing) -> bool:
 
 
 def rejection_reason(listing: Listing, booking: Booking) -> str:
-    """Найти причину отказа под блокировкой объявления."""
+    # Найти причину отказа под блокировкой объявления.
+    """Return the first listing or stay rejection reason.
+
+    Call while the listing is locked inside the current transaction.
+
+    Returns:
+        A rejection-reason code, or an empty string when no rule blocks the stay.
+    """
     # rejection_reason() возвращает код причины либо пустую строку, если препятствий нет.
     if not listing_is_available(listing):
         return DecisionReason.LISTING_UNAVAILABLE
@@ -38,9 +47,17 @@ def rejection_reason(listing: Listing, booking: Booking) -> str:
 
 
 def stay_rejection_reason(listing: Listing, booking: Booking) -> str:
-    """Проверить условия проживания у уже проверенного доступного объявления.
+    # Проверить условия проживания у уже проверенного доступного объявления.
+    #
+    # Вызывать внутри транзакции после блокировки объявления.
+    """Check capacity, pets, and overlaps for an already available listing.
 
-    Вызывать внутри транзакции после блокировки объявления.
+    Call inside a transaction after locking the listing and checking its
+    availability. Only confirmed bookings occupy dates; this request is excluded
+    from its own overlap check.
+
+    Returns:
+        A rejection-reason code, or an empty string when the stay is allowed.
     """
     if booking.guests_count > listing.max_guests:
         return DecisionReason.CAPACITY_EXCEEDED

@@ -1,7 +1,7 @@
-"""Импорт районов из общегерманского архива BKG GN250.
-
-Используйте команду python manage.py import_districts --file ПУТЬ_К_ZIP.
-"""
+# Импорт районов из общегерманского архива BKG GN250.
+#
+# Используйте команду python manage.py import_districts --file ПУТЬ_К_ZIP.
+"""Import municipality districts from a BKG GN250 CSV archive."""
 
 from __future__ import annotations
 
@@ -23,20 +23,22 @@ from apps.listings.models import City, CityDistrict
 
 
 class Command(BaseCommand):
-    """Команда Django для загрузки районов в существующий справочник городов."""
+    # Команда Django для загрузки районов в существующий справочник городов.
+    """Import city districts after the municipality directory has been populated."""
 
     help = "Import districts from the BKG GN250 CSV archive."
 
     def add_arguments(self, parser: CommandParser) -> None:
-        """Добавить обязательный параметр --file с путём к архиву GN250."""
+        # Добавить обязательный параметр --file с путём к архиву GN250.
+        """Require the path to the GN250 archive through the --file option."""
         parser.add_argument("--file", required=True)
 
     @transaction.atomic
     def handle(self, *args: str, **options: Any) -> None:
-        """Прочитать GN250.CSV из архива и импортировать районы в транзакции.
-
-        Вывести число обработанных записей и сообщить о строках без города.
-        """
+        # Прочитать GN250.CSV из архива и импортировать районы в транзакции.
+        #
+        # Вывести число обработанных записей и сообщить о строках без города.
+        """Read GN250.CSV from the archive and import matching districts atomically."""
         cities = dict(City.objects.values_list("ags", "pk"))
         if not cities:
             raise CommandError("Import cities first with import_cities.")
@@ -77,11 +79,22 @@ class Command(BaseCommand):
     def import_rows(
         self, source: Iterable[str], cities: Mapping[str, int],
     ) -> tuple[int, int, list[str]]:
-        """Добавить или обновить районы из открытого CSV.
+        # Добавить или обновить районы из открытого CSV.
+        #
+        # Параметр cities сопоставляет AGS с первичными ключами городов.
+        # Вернуть число новых строк, число обработанных существующих строк
+        # и список кодов, для которых город не найден.
+        """Create or update districts from an open GN250 CSV source.
 
-        Параметр cities сопоставляет AGS с первичными ключами городов.
-        Вернуть число новых строк, число обработанных существующих строк
-        и список кодов, для которых город не найден.
+        Args:
+            source: An iterable of CSV text lines.
+            cities: A mapping from municipality AGS codes to existing city primary keys.
+
+        Returns:
+            Created-row count, existing-row count, and unmatched municipality codes.
+
+        Raises:
+            CommandError: Required columns or district identifiers and names are invalid.
         """
         rows = csv.DictReader(source, delimiter=";", strict=True)
         required = {"AGS", "NNID", "NAME", "GEMTEIL", "VIRTUELL"}

@@ -1,4 +1,5 @@
-"""API-тесты регистрации и входа по JWT."""
+# API-тесты регистрации и входа по JWT.
+"""Test registration, password hashing, and email-based JWT authentication."""
 
 import pytest
 from django.contrib.auth.hashers import identify_hasher
@@ -15,7 +16,8 @@ PASSWORD = "TestPassword123!"
 
 @pytest.fixture
 def auth_client(db, settings, request):
-    """Изолировать кеш лимитов запросов от других тестов и приложения."""
+    # Изолировать кеш лимитов запросов от других тестов и приложения.
+    """Return an API client with a rate-limit cache isolated to this test."""
     settings.CACHES = {
         "default": {
             "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
@@ -27,12 +29,14 @@ def auth_client(db, settings, request):
 
 @pytest.fixture
 def registered_user(db):
+    """Create a user with known credentials for authentication tests."""
     return User.objects.create_user(
         name="Test user", email="user@example.com", password=PASSWORD,
     )
 
 
 def test_registration_without_phone_succeeds(auth_client):
+    """Allow registration without a phone number."""
     response = auth_client.post(
         reverse("register"),
         {"name": "New user", "email": "new@example.com", "password": PASSWORD},
@@ -47,6 +51,7 @@ def test_registration_without_phone_succeeds(auth_client):
 
 
 def test_registration_hashes_password_and_does_not_return_it(auth_client):
+    """Store a password hash and omit the password from the registration response."""
     response = auth_client.post(
         reverse("register"),
         {"name": "New user", "email": "new@example.com", "password": PASSWORD},
@@ -64,6 +69,7 @@ def test_registration_hashes_password_and_does_not_return_it(auth_client):
 
 
 def test_registration_rejects_email_in_another_case(auth_client, registered_user):
+    """Reject a registration email already used with different letter casing."""
     before = User.all_objects.count()
     response = auth_client.post(
         reverse("register"),
@@ -76,6 +82,7 @@ def test_registration_rejects_email_in_another_case(auth_client, registered_user
 
 
 def test_login_accepts_email_in_another_case(auth_client, registered_user):
+    """Issue JWTs when the login email uses different letter casing."""
     response = auth_client.post(
         reverse("login"),
         {"email": "USER@EXAMPLE.COM", "password": PASSWORD},
@@ -93,6 +100,7 @@ def test_login_accepts_email_in_another_case(auth_client, registered_user):
 
 
 def test_wrong_password_does_not_issue_tokens(auth_client, registered_user):
+    """Reject an incorrect password without issuing JWTs."""
     response = auth_client.post(
         reverse("login"),
         {"email": registered_user.email, "password": "WrongPassword123!"},

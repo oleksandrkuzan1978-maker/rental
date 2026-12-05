@@ -1,4 +1,5 @@
-"""Просмотр статистики без ручного создания и изменения событий."""
+# Просмотр статистики без ручного создания и изменения событий.
+"""Display recorded statistics without allowing manual event creation or editing."""
 
 from __future__ import annotations
 
@@ -13,23 +14,27 @@ from .models import ListingView, SearchHistory
 
 
 class StatisticsAdmin(SuperuserDeleteAdminMixin):
-    """Разрешить просмотр событий и физическое удаление суперпользователю."""
+    # Разрешить просмотр событий и физическое удаление суперпользователю.
+    """Allow inspection and permission-checked permanent deletion of recorded events."""
 
     list_filter = ("created_at",)
     ordering = ("-created_at", "pk")
 
     def has_add_permission(self, request: HttpRequest) -> bool:
-        """События создаются приложением, а не формой админки."""
+        # События создаются приложением, а не формой админки.
+        """Disable manual creation of analytics events in Django admin."""
         return False
 
     def has_change_permission(self, request: HttpRequest, obj: ListingView | SearchHistory | None = None) -> bool:
-        """Запретить стандартное изменение записанных событий."""
+        # Запретить стандартное изменение записанных событий.
+        """Disable standard editing of recorded analytics events."""
         return False
 
 
 @admin.register(ListingView)
 class ListingViewAdmin(StatisticsAdmin):
-    """Просмотр открытий объявлений с поиском по объявлению."""
+    # Просмотр открытий объявлений с поиском по объявлению.
+    """Display counted listing views with listing search."""
 
     list_display = ("id", "listing", "created_at")
     list_select_related = ("listing",)
@@ -38,7 +43,8 @@ class ListingViewAdmin(StatisticsAdmin):
 
 @admin.register(SearchHistory)
 class SearchHistoryAdmin(StatisticsAdmin):
-    """Просмотр поисковых событий с поиском по фразе и пользователю."""
+    # Просмотр поисковых событий с поиском по фразе и пользователю.
+    """Display recorded search phrases with user and phrase search."""
 
     list_display = ("id", "user", "query", "created_at")
     list_select_related = ("user",)

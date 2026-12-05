@@ -1,3 +1,5 @@
+"""Serialize public reviews and route review changes through their services."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -14,28 +16,35 @@ from .services import create_review, update_review
 
 
 class ReviewSerializer(serializers.ModelSerializer):
-    """Публичный отзыв без контактных данных и сведений о бронировании."""
+    # Публичный отзыв без контактных данных и сведений о бронировании.
+    """Expose a public review without booking identifiers or contact details."""
+
     author_name = serializers.CharField(source="booking.user.name", read_only=True)
 
     class Meta:
-        """Поля публичного представления отзыва."""
+        # Поля публичного представления отзыва.
+        """Define the model and fields exposed by this serializer."""
+
         model = Review
         fields = ("id", "author_name", "rating", "comment", "created_at")
         read_only_fields = fields
 
 
 class ReviewCreateSerializer(serializers.ModelSerializer):
-    """Принять данные и создать отзыв через сервис."""
+    # Принять данные и создать отзыв через сервис.
+    """Accept a booking, rating, and comment for a new review."""
 
     class Meta:
-        """Поля создания отзыва."""
+        # Поля создания отзыва.
+        """Define the model and fields exposed by this serializer."""
 
         model = Review
         fields = ("id", "booking", "rating", "comment")
         read_only_fields = ("id",)
 
     def create(self, validated_data: dict[str, Any]) -> Review:
-        """Создать отзыв на собственную завершённую бронь."""
+        # Создать отзыв на собственную завершённую бронь.
+        """Create a review for the user's own completed booking through the service."""
         booking = validated_data["booking"]
 
         try:
@@ -58,16 +67,19 @@ class ReviewCreateSerializer(serializers.ModelSerializer):
 
 
 class ReviewUpdateSerializer(serializers.ModelSerializer):
-    """Изменить оценку и комментарий через сервис отзывов."""
+    # Изменить оценку и комментарий через сервис отзывов.
+    """Accept changes to a review's rating and comment."""
 
     class Meta:
-        """Разрешить обновление оценки и текста отзыва."""
+        # Разрешить обновление оценки и текста отзыва.
+        """Define the model and fields exposed by this serializer."""
 
         model = Review
         fields = ['rating', 'comment']
 
     def update(self, instance: Review, validated_data: dict[str, Any]) -> Review:
-        """Сохранить изменения, оставив не переданные поля прежними."""
+        # Сохранить изменения, оставив не переданные поля прежними.
+        """Save review changes while keeping fields omitted from the request unchanged."""
         try:
             return update_review(user=self.context["request"].user,
                                  review_id=instance.pk,

@@ -1,4 +1,5 @@
-"""Общая проверка и сохранение результата подачи заявки."""
+# Общая проверка и сохранение результата подачи заявки.
+"""Validate submitted requests and save rejection, review, or confirmation results."""
 
 from __future__ import annotations
 
@@ -21,7 +22,8 @@ if TYPE_CHECKING:
     from apps.listings.models import Listing
 
 def save_inactive_booking(booking: Booking) -> Booking:
-    """Сохранить черновик или отменённую заявку без повторной подачи."""
+    # Сохранить черновик или отменённую заявку без повторной подачи.
+    """Validate and save a draft or cancelled request without submitting it."""
     if booking.total_price is None:
         booking.total_price = 0
 
@@ -37,7 +39,26 @@ def save_booking_result(
     keep_confirmed: bool = False,
     accepted_total_price: Decimal | None = None,
 ) -> Booking:
-    """Вызвать внутри транзакции после блокировки объявления."""
+    # Вызвать внутри транзакции после блокировки объявления.
+    """Validate a submitted request and save its processing result.
+
+    Call only inside a transaction after locking the listing and any existing
+    booking. Keep a pending request's existing review deadline when present.
+
+    Args:
+        listing: The locked listing whose current conditions apply.
+        booking: The new or edited request to process.
+        keep_confirmed: Preserve confirmation when valid edits need no owner review.
+        accepted_total_price: The exact recalculated price accepted by the tenant.
+
+    Returns:
+        The request saved as rejected, pending, or confirmed.
+
+    Raises:
+        ValidationError: Request data is invalid, the listing is unavailable, or
+            edits to a confirmed booking fail its stay rules.
+        PriceConfirmationRequired: A confirmed booking's new total needs consent.
+    """
     validate_dates(booking.start_date, booking.end_date)
 
     if (

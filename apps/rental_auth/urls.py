@@ -1,3 +1,5 @@
+"""Route registration, JWT login and refresh, logout, and password changes."""
+
 from django.urls import  path
 from .views import (RegisterView
                     , LoginView

@@ -1,4 +1,5 @@
-"""Уведомления о создании заявки и изменении её статуса."""
+# Уведомления о создании заявки и изменении её статуса.
+"""Schedule booking status notifications only after a successful transaction."""
 
 from __future__ import annotations
 
@@ -24,7 +25,8 @@ def remember_status(
     sender: type[Booking], instance: Booking, using: str, raw: bool = False,
     update_fields: Iterable[str] | None = None, **kwargs: Any,
 ) -> None:
-    """Определить, изменяется ли статус перед сохранением."""
+    # Определить, изменяется ли статус перед сохранением.
+    """Remember whether an existing booking's status is about to change."""
     instance._email_status_changed = False
     if raw or instance._state.adding:
         return
@@ -42,7 +44,8 @@ def schedule_status_email(
     sender: type[Booking], instance: Booking, created: bool, using: str,
     raw: bool = False, **kwargs: Any,
 ) -> None:
-    """Отправить уведомления после успешной фиксации транзакции."""
+    # Отправить уведомления после успешной фиксации транзакции.
+    """Schedule the booking event log and eligible emails after the transaction commits."""
     if raw:
         return
 

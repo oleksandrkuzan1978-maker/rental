@@ -1,4 +1,5 @@
-"""Представления API бронирований."""
+# Представления API бронирований.
+"""Expose booking request and lifecycle API views."""
 
 from .booking_views import (
     BookingCreateView,

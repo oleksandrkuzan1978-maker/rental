@@ -1,4 +1,5 @@
-"""Представления объявлений и справочников местоположения."""
+# Представления объявлений и справочников местоположения.
+"""Expose listing, attachment, location, deletion, and restoration views."""
 
 from .del_rest_listing_views import (
     MyDeletedListingListView,

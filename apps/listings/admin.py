@@ -1,4 +1,5 @@
-"""Администрирование объявлений, вложений, адресов и городов."""
+# Администрирование объявлений, вложений, адресов и городов.
+"""Administer listings, attachments, and municipality records."""
 
 from __future__ import annotations
 
@@ -25,7 +26,8 @@ from apps.base.admin import SoftDeleteAdminMixin
 # Register your models here.
 @admin.register(Listing)
 class ListingAdmin(SoftDeleteAdminMixin):
-    """Настройки просмотра и редактирования объявлений в админке."""
+    # Настройки просмотра и редактирования объявлений в админке.
+    """Configure listing forms, search, filters, and location selection in Django admin."""
 
     form = ListingAdminForm
     list_display = (
@@ -51,7 +53,8 @@ class ListingAdmin(SoftDeleteAdminMixin):
     )
 
     def get_form(self, request: HttpRequest, obj: Listing | None = None, **kwargs: Any) -> type[ModelForm]:
-        """Передать форме адрес загрузки районов выбранного города."""
+        # Передать форме адрес загрузки районов выбранного города.
+        """Pass the district lookup URL to the listing form's city widget."""
         form = super().get_form(request, obj, **kwargs)
         if "city" in form.base_fields:
             form.base_fields["city"].widget.attrs["data-districts-url"] = reverse(
@@ -60,7 +63,8 @@ class ListingAdmin(SoftDeleteAdminMixin):
         return form
 
     def get_urls(self) -> list[URLPattern | URLResolver]:
-        """Добавить защищённый адрес списка районов для формы админки."""
+        # Добавить защищённый адрес списка районов для формы админки.
+        """Add an admin-protected endpoint for looking up city districts."""
         return [
             path("districts/", self.admin_site.admin_view(self.districts_view),
                  name="listings_listing_districts"),
@@ -68,7 +72,8 @@ class ListingAdmin(SoftDeleteAdminMixin):
         ]
 
     def districts_view(self, request: HttpRequest) -> JsonResponse | HttpResponseNotAllowed:
-        """Вернуть районы города сотруднику с доступом к объявлениям."""
+        # Вернуть районы города сотруднику с доступом к объявлениям.
+        """Return a city's districts to staff allowed to view or change listings."""
         if request.method != "GET":
             return HttpResponseNotAllowed(["GET"])
         if not self.has_view_or_change_permission(request):
@@ -81,13 +86,16 @@ class ListingAdmin(SoftDeleteAdminMixin):
         return JsonResponse({"results": list(districts.values("id", "name"))})
 
     class Media:
-        """Подключить обновление районов при смене города."""
+        # Подключить обновление районов при смене города.
+        """Load the script that updates districts when the selected city changes."""
+
         js = ("listings/admin/city_districts.js",)
 
 
 @admin.register(ListingFile)
 class ListingFileAdmin(SoftDeleteAdminMixin):
-    """Управление вложениями с проверкой лимита файлов объявления."""
+    # Управление вложениями с проверкой лимита файлов объявления.
+    """Manage listing attachments using the shared upload and deletion rules."""
 
     list_display = ("title", "listing_link", "created_at")
     list_display_links = ("title",)
@@ -105,14 +113,16 @@ class ListingFileAdmin(SoftDeleteAdminMixin):
 
     @admin.display(description="Listing", ordering="listing__title")
     def listing_link(self, obj: ListingFile) -> SafeString:
-        """Открыть связанное объявление на отдельной странице админки."""
+        # Открыть связанное объявление на отдельной странице админки.
+        """Return a safe HTML link to the attachment's listing admin page."""
         url = reverse(f"{self.admin_site.name}:listings_listing_change", args=[obj.listing_id])
         return format_html('<a href="{}">{}</a>', url, obj.listing.title)
 
     def get_readonly_fields(
         self, request: HttpRequest, obj: ListingFile | None = None,
     ) -> Sequence[str | Callable[..., Any]]:
-        """Защитить служебные поля, связь и содержимое существующего файла."""
+        # Защитить служебные поля, связь и содержимое существующего файла.
+        """Protect metadata and prevent changing an existing attachment's listing or file."""
         fields = super().get_readonly_fields(request, obj)
 
         if obj is not None:
@@ -121,14 +131,16 @@ class ListingFileAdmin(SoftDeleteAdminMixin):
         return fields
 
     def save_model(self, request: HttpRequest, obj: ListingFile, form: ModelForm, change: bool) -> None:
-        """Сохранить вложение через общий сервис."""
+        # Сохранить вложение через общий сервис.
+        """Save the attachment through the shared validation and locking service."""
         save_listing_file(attachment=obj)
 
     def changeform_view(
         self, request: HttpRequest, object_id: str | None = None,
         form_url: str = "", extra_context: dict[str, Any] | None = None,
     ) -> HttpResponse:
-        """Показать сообщение, если сервис отклонил сохранение."""
+        # Показать сообщение, если сервис отклонил сохранение.
+        """Show service validation errors as admin messages instead of an error page."""
         try:
             return super().changeform_view(
                 request,
@@ -147,7 +159,8 @@ class ListingFileAdmin(SoftDeleteAdminMixin):
 
 @admin.register(City)
 class CityAdmin(admin.ModelAdmin):
-    """Настройки поиска городов и фильтрации по федеральной земле."""
+    # Настройки поиска городов и фильтрации по федеральной земле.
+    """Configure municipality search and federal-state filtering in Django admin."""
 
     list_display = ("id", "name", 'ags', 'state')
     list_select_related = ("state",)

@@ -1,4 +1,5 @@
-"""Отмена бронирования арендатором или владельцем объявления."""
+# Отмена бронирования арендатором или владельцем объявления.
+"""Cancel bookings using tenant and listing-owner cancellation rules."""
 
 from __future__ import annotations
 
@@ -26,7 +27,8 @@ if TYPE_CHECKING:
 
 @transaction.atomic
 def cancel_booking(*, user: User, booking_id: UUID | str) -> Booking:
-    """Отменить бронь с учётом роли пользователя и срока отмены."""
+    # Отменить бронь с учётом роли пользователя и срока отмены.
+    """Cancel a booking after checking the actor's role and applicable deadline."""
     user = lock_active_user(user=user)
     listing, booking = lock_booking(booking_id)
 

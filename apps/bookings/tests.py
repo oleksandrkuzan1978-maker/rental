@@ -1,4 +1,5 @@
-"""Юнит-тесты дат и интеграционные тесты сервисов бронирования."""
+# Юнит-тесты дат и интеграционные тесты сервисов бронирования.
+"""Test booking dates, request processing, edits, prices, and owner-review deadlines."""
 
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
@@ -23,7 +24,8 @@ from apps.users.models import User
 
 @pytest.fixture
 def fixed_today(monkeypatch):
-    """Зафиксировать текущую дату для воспроизводимости тестов."""
+    # Зафиксировать текущую дату для воспроизводимости тестов.
+    """Freeze the current date for repeatable booking-date checks."""
     today = date(2026, 1, 15)
     monkeypatch.setattr(dates.timezone, "localdate", lambda: today)
     return today
@@ -60,7 +62,8 @@ def fixed_today(monkeypatch):
     ],
 )
 def test_invalid_booking_dates(fixed_today, start_date, end_date):
-    """Отклонить даты, нарушающие правила бронирования."""
+    # Отклонить даты, нарушающие правила бронирования.
+    """Reject dates that violate arrival, departure, or stay-duration rules."""
     with pytest.raises(ValidationError):
         dates.validate_dates(start_date, end_date)
 
@@ -81,7 +84,8 @@ def test_invalid_booking_dates(fixed_today, start_date, end_date):
     ],
 )
 def test_allowed_booking_dates(fixed_today, start_date, end_date):
-    """Разрешить даты на допустимых границах."""
+    # Разрешить даты на допустимых границах.
+    """Accept arrival and stay dates exactly on the supported limits."""
     dates.validate_dates(start_date, end_date)
 
 
@@ -109,13 +113,15 @@ def test_allowed_booking_dates(fixed_today, start_date, end_date):
     ],
 )
 def test_add_calendar_months(day, months, expected):
-    """Учесть длину месяца, високосный год и переход года."""
+    # Учесть длину месяца, високосный год и переход года.
+    """Verify month-end clamping, leap years, and year changes."""
     assert dates._add_months(day, months) == expected
 
 
 @pytest.fixture
 def confirmed_booking_deadline():
-    """Подготовить данные подтверждённой брони и границу отмены."""
+    # Подготовить данные подтверждённой брони и границу отмены.
+    """Build a confirmed booking and its cancellation deadline without database access."""
     listing = SimpleNamespace(check_in_time=time(14, 0))
     booking = SimpleNamespace(
         status=Status.CONFIRMED,
@@ -132,7 +138,8 @@ def confirmed_booking_deadline():
 
 
 def test_confirmed_change_before_deadline(confirmed_booking_deadline):
-    """Разрешить изменение непосредственно перед границей."""
+    # Разрешить изменение непосредственно перед границей.
+    """Allow a confirmed booking change immediately before the deadline."""
     listing, booking, deadline = confirmed_booking_deadline
 
     dates.validate_confirmed_change_deadline(
@@ -156,7 +163,8 @@ def test_confirmed_change_at_or_after_deadline(
     confirmed_booking_deadline,
     offset,
 ):
-    """Запретить изменение на границе и после неё."""
+    # Запретить изменение на границе и после неё.
+    """Reject confirmed booking changes exactly at and after the deadline."""
     listing, booking, deadline = confirmed_booking_deadline
 
     with pytest.raises(ValidationError):
@@ -169,7 +177,8 @@ def test_confirmed_change_at_or_after_deadline(
 
 @pytest.fixture
 def booking_context(db):
-    """Подготовить пользователей, опубликованное объявление и даты."""
+    # Подготовить пользователей, опубликованное объявление и даты.
+    """Create users, a published listing, and valid future booking dates."""
     owner = User.objects.create_user(
         name="Owner", email="owner@example.com", password="TestPassword123!",
     )
@@ -195,10 +204,12 @@ def booking_context(db):
 
 @pytest.fixture
 def make_booking(booking_context):
-    """Создавать заявки через настоящий сервис проекта."""
+    # Создавать заявки через настоящий сервис проекта.
+    """Return a factory that creates requests through the real booking service."""
     context = booking_context
 
     def create(**changes):
+        """Create a booking using the fixture defaults and any supplied overrides."""
         data = {
             "user": context.tenant,
             "listing_id": context.listing.pk,
@@ -212,6 +223,7 @@ def make_booking(booking_context):
 
 
 def test_instant_booking_is_confirmed(make_booking):
+    """Verify automatic confirmation, total price, and the absence of a review deadline."""
     booking = make_booking()
     booking.refresh_from_db()
     assert booking.status == Status.CONFIRMED
@@ -222,6 +234,7 @@ def test_instant_booking_is_confirmed(make_booking):
 
 
 def test_booking_without_instant_confirmation_is_pending(booking_context, make_booking):
+    """Verify that manual review creates a pending request with the listing's deadline."""
     listing = booking_context.listing
     listing.instant_booking_enabled = False
     listing.save(update_fields=["instant_booking_enabled"])
@@ -236,6 +249,7 @@ def test_booking_without_instant_confirmation_is_pending(booking_context, make_b
 
 
 def test_special_conditions_require_owner_decision(make_booking):
+    """Require owner review for special conditions even when instant booking is enabled."""
     before = timezone.now()
     booking = make_booking(requires_owner_approval=True, description="Late arrival.")
     after = timezone.now()
@@ -246,6 +260,7 @@ def test_special_conditions_require_owner_decision(make_booking):
 
 
 def test_special_conditions_without_description_are_rejected(make_booking):
+    """Reject special conditions without an explanation and create no booking record."""
     before = Booking.all_objects.count()
     with pytest.raises(ValidationError) as error:
         make_booking(requires_owner_approval=True, description="   ")
@@ -261,6 +276,7 @@ def test_special_conditions_without_description_are_rejected(make_booking):
     ],
 )
 def test_booking_is_saved_as_rejected(make_booking, changes, reason):
+    """Save a rejected request with the matching business-rule rejection reason."""
     booking = make_booking(**changes)
     booking.refresh_from_db()
     assert booking.status == Status.REJECTED
@@ -269,6 +285,7 @@ def test_booking_is_saved_as_rejected(make_booking, changes, reason):
 
 
 def test_confirmed_booking_blocks_overlapping_dates(booking_context, make_booking):
+    """Reject a request whose dates overlap another confirmed booking."""
     existing = make_booking()
     assert existing.status == Status.CONFIRMED
     booking = make_booking(
@@ -281,6 +298,7 @@ def test_confirmed_booking_blocks_overlapping_dates(booking_context, make_bookin
 
 
 def test_arrival_on_previous_departure_date_is_allowed(make_booking):
+    """Allow a stay to start on the previous booking's departure date."""
     existing = make_booking()
     booking = make_booking(
         start_date=existing.end_date,
@@ -295,6 +313,7 @@ def test_arrival_on_previous_departure_date_is_allowed(make_booking):
     [Status.DRAFT, Status.PENDING, Status.REJECTED, Status.CANCELLED, Status.COMPLETED],
 )
 def test_other_statuses_do_not_block_dates(make_booking, existing_status):
+    """Verify that bookings without confirmed status do not occupy dates."""
     existing = make_booking(status=Status.DRAFT)
     # Подготовка состояния: проверяется занятость дат, а не переход статуса.
     Booking.all_objects.filter(pk=existing.pk).update(status=existing_status)
@@ -304,6 +323,7 @@ def test_other_statuses_do_not_block_dates(make_booking, existing_status):
 
 
 def test_invalid_confirmed_change_preserves_existing_booking(booking_context, make_booking):
+    """Preserve a confirmed booking and notify its tenant when an edit fails validation."""
     booking = make_booking()
     previous = Booking.all_objects.filter(pk=booking.pk).values().get()
     with patch("apps.bookings.services.updating.send_booking_emails") as send_email:
@@ -318,6 +338,7 @@ def test_invalid_confirmed_change_preserves_existing_booking(booking_context, ma
 
 
 def test_completed_booking_cannot_be_edited(booking_context, make_booking):
+    """Reject edits to completed bookings without changing their stored data."""
     booking = make_booking(status=Status.DRAFT)
     Booking.all_objects.filter(pk=booking.pk).update(status=Status.COMPLETED)
     with pytest.raises(ValidationError):
@@ -331,6 +352,7 @@ def test_completed_booking_cannot_be_edited(booking_context, make_booking):
 
 
 def test_editing_draft_does_not_submit_it(booking_context, make_booking):
+    """Keep an edited draft in draft status until it is explicitly submitted."""
     booking = make_booking(status=Status.DRAFT)
     update_booking(
         user=booking_context.tenant, booking_id=booking.pk,
@@ -347,6 +369,7 @@ def test_editing_draft_does_not_submit_it(booking_context, make_booking):
 def test_resubmission_uses_normal_booking_rules(
     booking_context, make_booking, initial_status, instant_booking,
 ):
+    """Process submitted drafts and cancelled requests using the usual booking rules."""
     listing = booking_context.listing
     listing.instant_booking_enabled = instant_booking
     listing.save(update_fields=["instant_booking_enabled"])
@@ -368,7 +391,8 @@ def test_resubmission_uses_normal_booking_rules(
 
 @pytest.mark.parametrize("accepted", [None, Decimal("199.00")])
 def test_price_change_requires_exact_consent(booking_context, make_booking, accepted):
-    """Без точного согласия сохранить прежнюю бронь и не отправлять отказ."""
+    # Без точного согласия сохранить прежнюю бронь и не отправлять отказ.
+    """Preserve the old booking until the exact recalculated price is accepted."""
     booking = make_booking()
     before = Booking.all_objects.filter(pk=booking.pk).values().get()
     with patch("apps.bookings.services.updating.send_booking_emails") as notify:
@@ -385,7 +409,8 @@ def test_price_change_requires_exact_consent(booking_context, make_booking, acce
 
 
 def test_price_consent_api_round_trip(booking_context, make_booking, settings):
-    """API запрашивает согласие, проверяет свежую цену и сохраняет результат."""
+    # API запрашивает согласие, проверяет свежую цену и сохраняет результат.
+    """Verify the API price-consent flow, including a further change to the listing price."""
     from django.urls import reverse
     from rest_framework.test import APIClient
 
@@ -419,7 +444,8 @@ def test_price_consent_api_round_trip(booking_context, make_booking, settings):
 
 
 def test_information_update_preserves_confirmed_price(booking_context, make_booking):
-    """Комментарий и контакты не требуют согласия и не меняют цену."""
+    # Комментарий и контакты не требуют согласия и не меняют цену.
+    """Keep the confirmed price when only comments or contact flags change."""
     booking = make_booking()
     decided_at = booking.decided_at
     booking_context.listing.price_per_night = Decimal("90.00")
@@ -440,7 +466,8 @@ def test_information_update_preserves_confirmed_price(booking_context, make_book
     timedelta(hours=12), timedelta(hours=48),
 ])
 def test_manual_review_uses_listing_timeout(booking_context, make_booking, timeout):
-    """Использовать срок объявления, включая значения меньше часа."""
+    # Использовать срок объявления, включая значения меньше часа.
+    """Apply the listing's review duration, including values shorter than one hour."""
     listing = booking_context.listing
     listing.instant_booking_enabled = False
     listing.owner_review_time = timeout
@@ -456,7 +483,8 @@ def test_manual_review_uses_listing_timeout(booking_context, make_booking, timeo
 def test_pending_edit_preserves_deadline_after_listing_timeout_change(
     booking_context, make_booking,
 ):
-    """Изменение настройки и заявки не продлевает действующее рассмотрение."""
+    # Изменение настройки и заявки не продлевает действующее рассмотрение.
+    """Keep an existing review deadline while applying the new setting to new requests."""
     listing = booking_context.listing
     listing.instant_booking_enabled = False
     listing.save(update_fields=["instant_booking_enabled"])
@@ -480,7 +508,8 @@ def test_pending_edit_preserves_deadline_after_listing_timeout_change(
 def test_expired_request_edit_uses_current_listing_timeout(
     booking_context, make_booking,
 ):
-    """Новое рассмотрение исправленной просроченной заявки использует свежий срок."""
+    # Новое рассмотрение исправленной просроченной заявки использует свежий срок.
+    """Use the latest listing duration when an edited expired request is reviewed again."""
     listing = booking_context.listing
     listing.instant_booking_enabled = False
     listing.save(update_fields=["instant_booking_enabled"])
@@ -502,7 +531,8 @@ def test_expired_request_edit_uses_current_listing_timeout(
 
 
 def test_custom_review_timeout_expires_at_deadline(booking_context, make_booking):
-    """Существующая операция отклонения соблюдает установленный владельцем дедлайн."""
+    # Существующая операция отклонения соблюдает установленный владельцем дедлайн.
+    """Reject a request exactly when its configured review deadline is reached."""
     from apps.bookings.services.decisions import expire_booking
 
     listing = booking_context.listing

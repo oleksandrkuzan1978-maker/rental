@@ -1,8 +1,8 @@
-"""Настройки Django, приложений, API и базы данных проекта rental.
-
-Параметры окружения загружаются из .env. Для базы можно выбрать
-MySQL, иначе используется SQLite.
-"""
+# Настройки Django, приложений, API и базы данных проекта rental.
+#
+# Параметры окружения загружаются из .env. Для базы можно выбрать
+# MySQL, иначе используется SQLite.
+"""Configure the database, API, authentication, logging, and installed applications."""
 
 import os
 import environ

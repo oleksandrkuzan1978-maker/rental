@@ -1,4 +1,5 @@
-"""Сериализаторы просмотра и загрузки вложений объявлений."""
+# Сериализаторы просмотра и загрузки вложений объявлений.
+"""Serialize listing attachments and validate new uploads."""
 
 from __future__ import annotations
 
@@ -14,26 +15,32 @@ from ..utils.services import add_listing_file
 
 
 class ListingFileSerializer(serializers.ModelSerializer):
-    """Сериализатор файлов, прикреплённых к объявлению."""
+    # Сериализатор файлов, прикреплённых к объявлению.
+    """Expose an attachment's identifier, title, and file URL."""
 
     class Meta:
-        """Модель и поля файла в API."""
+        # Модель и поля файла в API.
+        """Define the model and fields exposed by this serializer."""
 
         model = ListingFile
         fields = ['id', 'title', 'file']
 
 
 class ListingFileCreateSerializer(serializers.ModelSerializer):
-    """Проверить загрузку вложения и сохранить его через сервис."""
+    # Проверить загрузку вложения и сохранить его через сервис.
+    """Accept an attachment title and uploaded file for a listing."""
 
     class Meta:
-        """Принимать название и файл; возвращать также идентификатор."""
+        # Принимать название и файл; возвращать также идентификатор.
+        """Define the model and fields exposed by this serializer."""
+
         model = ListingFile
         fields = ('id', "title", 'file')
         read_only_fields = ("id",)
 
     def create(self, validated_data: dict[str, Any]) -> ListingFile:
-        """Добавить файл в объявление от имени текущего пользователя."""
+        # Добавить файл в объявление от имени текущего пользователя.
+        """Upload the file through the ownership-checked attachment service."""
         try:
             return add_listing_file(
                 actor=self.context['request'].user,

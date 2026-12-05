@@ -1,4 +1,5 @@
-"""Очистка хранилища после физического удаления вложений."""
+# Очистка хранилища после физического удаления вложений.
+"""Remove stored attachment files after permanent database deletion."""
 
 from __future__ import annotations
 
@@ -22,7 +23,8 @@ from .models import ListingFile
 def delete_attachment_file(
     sender: type[ListingFile], instance: ListingFile, using: str, **kwargs: Any,
 ) -> None:
-    """Удалить файл физически после успешной фиксации удаления записи."""
+    # Удалить файл физически после успешной фиксации удаления записи.
+    """Schedule stored-file removal only after the record deletion commits."""
     if instance.file.name:
         # on_commit() принципиален: если удаление записей откатится, файл останется на месте
         transaction.on_commit(

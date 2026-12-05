@@ -1,3 +1,5 @@
+"""Define listing defaults, owner review times, upload limits, and storage quotas."""
+
 from datetime import time, timedelta
 from decimal import Decimal
 

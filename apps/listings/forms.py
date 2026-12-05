@@ -1,4 +1,5 @@
-"""Формы административной панели объявлений."""
+# Формы административной панели объявлений.
+"""Build listing admin forms with city-specific district choices."""
 
 from __future__ import annotations
 
@@ -11,16 +12,19 @@ from .models import CityDistrict, Listing
 
 
 class ListingAdminForm(forms.ModelForm):
-    """Ограничить районы городом, выбранным в форме объявления."""
+    # Ограничить районы городом, выбранным в форме объявления.
+    """Limit district choices to the city selected in the listing form."""
 
     class Meta:
-        """Использовать поля объявления и стандартную проверку модели."""
+        # Использовать поля объявления и стандартную проверку модели.
+        """Select the model and fields used by this form."""
 
         model = Listing
         fields = "__all__"
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
-        """Подготовить районы для новой, существующей или отправленной формы."""
+        # Подготовить районы для новой, существующей или отправленной формы.
+        """Prepare district choices for a new, existing, or submitted listing form."""
         super().__init__(*args, **kwargs)
         if "city_district" not in self.fields:
             return

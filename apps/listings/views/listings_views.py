@@ -1,4 +1,5 @@
-"""Публичный поиск и просмотр объявлений."""
+# Публичный поиск и просмотр объявлений.
+"""Search published listings and count eligible listing-detail views."""
 from __future__ import annotations
 
 from django.db.models import Count, Prefetch, Q, Avg, QuerySet
@@ -20,7 +21,8 @@ from apps.analytics.variables import (LISTING_VIEW_INTERVAL, VISITOR_COOKIE_AGE,
 
 
 class ListingListView(ListAPIView):
-    """Вернуть опубликованные объявления активных владельцев."""
+    # Вернуть опубликованные объявления активных владельцев.
+    """List published listings whose owners are active and not deleted."""
 
     serializer_class = ListingListSerializer
     permission_classes = [AllowAny]
@@ -48,7 +50,8 @@ class ListingListView(ListAPIView):
         )
     )
     def list(self, request: Request, *args: object, **kwargs: object) -> Response:
-        """Вернуть результаты и сохранить непустую фразу поиска."""
+        # Вернуть результаты и сохранить непустую фразу поиска.
+        """Return search results and record a nonempty search phrase on the first page."""
         serializer = SearchQuerySerializer(data=request.query_params)
         serializer.is_valid(raise_exception=True)
 
@@ -63,7 +66,8 @@ class ListingListView(ListAPIView):
         return response
 
     def get_queryset(self) -> QuerySet[Listing]:
-        """Вычислить все показатели при сортировке по одному из них."""
+        # Вычислить все показатели при сортировке по одному из них.
+        """Add all listing statistics when sorting by rating, views, or review count."""
         queryset = super().get_queryset()
 
         requested_ordering = {
@@ -104,7 +108,8 @@ class ListingListView(ListAPIView):
 # get_view_visitor определяет посетителя и при необходимости устанавливает cookie;
 # используется далее в ListingDetailView.retrieve
 def get_view_visitor(request: Request, response: Response) -> str:
-    """Вернуть идентификатор аккаунта или анонимного браузера."""
+    # Вернуть идентификатор аккаунта или анонимного браузера.
+    """Identify the account or anonymous browser and set a signed cookie when needed."""
     if request.user.is_authenticated:
         return f"user:{request.user.pk}"
 
@@ -131,7 +136,8 @@ def get_view_visitor(request: Request, response: Response) -> str:
 
 
 class ListingDetailView(RetrieveAPIView):
-    """Вернуть подробную информацию о публичном объявлении."""
+    # Вернуть подробную информацию о публичном объявлении.
+    """Retrieve the details of an accessible published listing."""
 
     serializer_class = ListingSerializer
     permission_classes = [AllowAny]
@@ -147,7 +153,8 @@ class ListingDetailView(RetrieveAPIView):
     )
 
     def retrieve(self, request: Request, *args: object, **kwargs: object) -> Response:
-        """Показать объявление и учесть не повторный просмотр."""
+        # Показать объявление и учесть не повторный просмотр.
+        """Return listing details and count eligible views once per configured interval."""
         listing = self.get_object()
         response = Response(self.get_serializer(listing).data)
 

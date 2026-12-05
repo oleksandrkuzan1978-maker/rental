@@ -1,4 +1,5 @@
-"""Редактирование бронирований и решение владельца."""
+# Редактирование бронирований и решение владельца.
+"""Validate booking edits, price acceptance, and owner decisions."""
 
 from __future__ import annotations
 
@@ -18,6 +19,8 @@ from .booking_serializers import BookingSerializer
 
 
 class BookingUpdateSerializer(serializers.ModelSerializer):
+    """Accept editable request fields, submission state, and explicit price acceptance."""
+
     accepted_total_price = serializers.DecimalField(
         max_digits=Booking._meta.get_field("total_price").max_digits,
         decimal_places=Booking._meta.get_field("total_price").decimal_places,
@@ -30,10 +33,13 @@ class BookingUpdateSerializer(serializers.ModelSerializer):
     )
 
     class Meta:
+        """Define the model and fields exposed by this serializer."""
+
         model = Booking
         fields = (*EDITABLE_BOOKING_FIELDS, "status", "accepted_total_price")
 
     def update(self, instance: Booking, validated_data: dict[str, Any]) -> Booking:
+        """Apply changes through the booking service and expose any required price consent."""
         accepted_total_price = validated_data.pop("accepted_total_price", None)
         try:
             return update_booking(
@@ -57,6 +63,7 @@ class BookingUpdateSerializer(serializers.ModelSerializer):
             ) from error
 
     def to_representation(self, instance: Booking) -> dict[str, Any]:
+        """Return the updated booking using the standard booking representation."""
         return BookingSerializer(
             instance,
             context=self.context,
@@ -64,6 +71,7 @@ class BookingUpdateSerializer(serializers.ModelSerializer):
 
 
 class BookingDecisionSerializer(serializers.Serializer):
-    """Решение владельца по ожидающей заявке."""
+    # Решение владельца по ожидающей заявке.
+    """Accept the owner's boolean approval decision."""
 
     approve = serializers.BooleanField()

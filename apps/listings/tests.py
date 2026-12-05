@@ -1,4 +1,5 @@
-"""Проверки валидации объявлений и их создания и изменения через API."""
+# Проверки валидации объявлений и их создания и изменения через API.
+"""Test listing validation, owner permissions, review durations, and file uploads."""
 
 from datetime import timedelta
 from decimal import Decimal
@@ -23,7 +24,8 @@ from apps.users.models import User
 
 @pytest.fixture
 def listing_context(db):
-    """Подготовить пользователей и города для каждого теста."""
+    # Подготовить пользователей и города для каждого теста.
+    """Create users and location records for listing tests."""
     owner = User.objects.create_user(
         name="Owner", email="owner@example.com", password="TestPassword123!",
     )
@@ -45,7 +47,8 @@ def listing_context(db):
 
 @pytest.fixture
 def listing(listing_context):
-    """Подготовить корректное, ещё не сохранённое объявление."""
+    # Подготовить корректное, ещё не сохранённое объявление.
+    """Build an unsaved listing with valid address and stay information."""
     return Listing(
         user=listing_context.owner,
         title="Test apartment",
@@ -63,12 +66,14 @@ def listing(listing_context):
 
 @pytest.fixture
 def owner_client(listing_context):
+    """Return an API client authenticated as the listing owner."""
     client = APIClient()
     client.force_authenticate(user=listing_context.owner)
     return client
 
 
 def test_draft_can_be_saved_without_publication_fields(listing):
+    """Allow a draft to omit the fields required only for publication."""
     listing.city = None
     listing.street = ""
     listing.house = ""
@@ -84,6 +89,7 @@ def test_draft_can_be_saved_without_publication_fields(listing):
 
 
 def test_complete_listing_can_be_published(listing):
+    """Allow publication of a listing with all required information."""
     listing.status = ListingStatus.PUBLISHED
     listing.full_clean()
     listing.save()
@@ -102,6 +108,7 @@ def test_complete_listing_can_be_published(listing):
     ],
 )
 def test_publication_requires_mandatory_fields(listing, field, value):
+    """Reject publication when a required address, price, or capacity field is missing."""
     listing.status = ListingStatus.PUBLISHED
     setattr(listing, field, value)
     with pytest.raises(ValidationError) as error:
@@ -111,6 +118,7 @@ def test_publication_requires_mandatory_fields(listing, field, value):
 
 
 def test_district_from_another_city_is_rejected(listing, listing_context):
+    """Reject a district that does not belong to the selected city."""
     listing.city_district = listing_context.other_district
     with pytest.raises(ValidationError) as error:
         listing.full_clean()
@@ -119,6 +127,7 @@ def test_district_from_another_city_is_rejected(listing, listing_context):
 
 
 def test_creation_uses_authenticated_user_as_owner(owner_client, listing_context):
+    """Ignore a submitted owner ID and assign the authenticated user instead."""
     response = owner_client.post(
         reverse("listing_create"),
         {
@@ -137,6 +146,7 @@ def test_creation_uses_authenticated_user_as_owner(owner_client, listing_context
 def test_partial_update_preserves_other_fields_and_owner(
     owner_client, listing, listing_context,
 ):
+    """Change only submitted editable fields without replacing other values or ownership."""
     listing.full_clean()
     listing.save()
     before = Listing.all_objects.filter(pk=listing.pk).values().get()
@@ -156,7 +166,8 @@ def test_partial_update_preserves_other_fields_and_owner(
 
 
 def test_listing_review_timeout_defaults_to_half_an_hour(listing):
-    """Значение по умолчанию меньше часа и сохраняется в базе данных."""
+    # Значение по умолчанию меньше часа и сохраняется в базе данных.
+    """Save and reload the default thirty-minute owner-review duration."""
     assert listing.owner_review_time == timedelta(minutes=30)
     listing.full_clean()
     listing.save()
@@ -168,7 +179,8 @@ def test_listing_review_timeout_defaults_to_half_an_hour(listing):
     timedelta(seconds=59), timedelta(hours=48, seconds=1),
 ])
 def test_listing_review_timeout_is_validated(listing, timeout):
-    """Проверка модели отклоняет продолжительность за границами диапазона."""
+    # Проверка модели отклоняет продолжительность за границами диапазона.
+    """Reject review durations outside the allowed range during model validation."""
     listing.owner_review_time = timeout
     with pytest.raises(ValidationError) as error:
         listing.full_clean()
@@ -179,7 +191,8 @@ def test_listing_review_timeout_is_validated(listing, timeout):
     timedelta(seconds=59), timedelta(hours=48, seconds=1),
 ])
 def test_database_rejects_invalid_review_timeout(listing, timeout):
-    """Ограничение базы данных действует и при обходе full_clean()."""
+    # Ограничение базы данных действует и при обходе full_clean().
+    """Enforce the duration range when queryset updates bypass model validation."""
     listing.save()
     with pytest.raises(IntegrityError), transaction.atomic():
         Listing.all_objects.filter(pk=listing.pk).update(owner_review_time=timeout)
@@ -188,6 +201,7 @@ def test_database_rejects_invalid_review_timeout(listing, timeout):
 
 
 def test_owner_can_set_review_timeout_on_creation(owner_client):
+    """Accept and return a custom review duration when the owner creates a listing."""
     response = owner_client.post(
         reverse("listing_create"),
         {
@@ -205,6 +219,7 @@ def test_owner_can_set_review_timeout_on_creation(owner_client):
 
 @pytest.mark.parametrize("value", ["00:01:00", "00:30:00", "2 00:00:00"])
 def test_owner_can_change_review_timeout(owner_client, listing, value):
+    """Allow the owner to change the review duration, including boundary values."""
     from django.utils.dateparse import parse_duration
 
     listing.save()
@@ -221,6 +236,7 @@ def test_owner_can_change_review_timeout(owner_client, listing, value):
     "00:00:00", "-00:01:00", "00:00:59", "2 00:00:01", "invalid", None,
 ])
 def test_api_rejects_invalid_review_timeout(owner_client, listing, value):
+    """Reject malformed, missing, or out-of-range review-duration values."""
     listing.save()
     response = owner_client.patch(
         reverse("listing_update", kwargs={"pk": listing.pk}),
@@ -233,6 +249,7 @@ def test_api_rejects_invalid_review_timeout(owner_client, listing, value):
 
 
 def test_other_user_cannot_change_review_timeout(listing, listing_context):
+    """Return HTTP 404 when another user tries to change the listing's review duration."""
     listing.save()
     client = APIClient()
     client.force_authenticate(user=listing_context.other)
@@ -246,6 +263,7 @@ def test_other_user_cannot_change_review_timeout(listing, listing_context):
 
 
 def test_public_listing_list_includes_review_timeout(owner_client, listing):
+    """Include the owner's review duration in the public listing card."""
     listing.status = ListingStatus.PUBLISHED
     listing.owner_review_time = timedelta(minutes=15)
     listing.full_clean()
@@ -257,8 +275,10 @@ def test_public_listing_list_includes_review_timeout(owner_client, listing):
 
 @pytest.fixture
 def image_upload():
-    """Создавать новый загружаемый файл для каждого вызова."""
+    # Создавать новый загружаемый файл для каждого вызова.
+    """Return a factory for small, valid PNG uploads."""
     def create():
+        """Create a fresh in-memory PNG upload."""
         content = BytesIO()
         Image.new("RGB", (2, 2), "red").save(content, format="PNG")
         return SimpleUploadedFile(
@@ -270,12 +290,14 @@ def image_upload():
 
 @pytest.fixture(params=["api", "admin"])
 def upload_attachment(request, listing, listing_context, settings, tmp_path):
-    """Проверять оба сервиса с отдельным временным хранилищем."""
+    # Проверять оба сервиса с отдельным временным хранилищем.
+    """Return an attachment-saving function for the API or admin service path."""
     settings.MEDIA_ROOT = str(tmp_path)
     listing.full_clean()
     listing.save()
 
     def upload(file):
+        """Save the supplied file through the selected attachment service."""
         if request.param == "api":
             return file_services.add_listing_file(
                 actor=listing_context.owner,
@@ -290,6 +312,7 @@ def upload_attachment(request, listing, listing_context, settings, tmp_path):
 
 
 def test_valid_image_is_saved(upload_attachment, image_upload):
+    """Save a valid image and preserve its stored file contents."""
     uploaded = image_upload()
     expected_content = uploaded.read()
     uploaded.seek(0)
@@ -302,6 +325,7 @@ def test_valid_image_is_saved(upload_attachment, image_upload):
 
 
 def test_attachment_limit_is_enforced(upload_attachment, image_upload, listing):
+    """Reject an upload that would exceed the listing's attachment limit."""
     for _ in range(MAX_FILES_PER_LISTING):
         upload_attachment(image_upload())
     with pytest.raises(ValidationError) as error:
@@ -313,6 +337,7 @@ def test_attachment_limit_is_enforced(upload_attachment, image_upload, listing):
 def test_account_storage_quota_is_enforced(
     upload_attachment, image_upload, monkeypatch, listing,
 ):
+    """Reject a further upload when the account storage quota has been used."""
     first_file = image_upload()
     monkeypatch.setattr(file_services, "MAX_ACCOUNT_STORAGE", first_file.size)
     upload_attachment(first_file)
@@ -325,6 +350,7 @@ def test_account_storage_quota_is_enforced(
 def test_invalid_image_is_not_saved(
     upload_attachment, image_upload, invalid_kind, listing,
 ):
+    """Reject damaged or oversized images without creating attachment records."""
     if invalid_kind == "damaged":
         uploaded = SimpleUploadedFile(
             "damaged.png", b"This is not an image.", content_type="image/png",
@@ -343,6 +369,7 @@ def test_invalid_image_is_not_saved(
 def test_upload_to_another_users_listing_is_forbidden(
     listing, listing_context, image_upload, settings, tmp_path,
 ):
+    """Prevent uploads to a listing owned by another user."""
     settings.MEDIA_ROOT = str(tmp_path)
     listing.full_clean()
     listing.save()
@@ -359,6 +386,7 @@ def test_upload_to_another_users_listing_is_forbidden(
 def test_upload_to_deleted_listing_is_forbidden(
     upload_attachment, image_upload, listing, listing_context,
 ):
+    """Prevent uploads to a soft-deleted listing."""
     listing.soft_delete(actor=listing_context.owner)
     with pytest.raises(ValidationError):
         upload_attachment(image_upload())
@@ -368,6 +396,7 @@ def test_upload_to_deleted_listing_is_forbidden(
 def test_renaming_attachment_preserves_file_without_quota_check(
     upload_attachment, image_upload, monkeypatch, tmp_path,
 ):
+    """Rename an attachment without replacing its file or applying a new-upload quota check."""
     attachment = upload_attachment(image_upload())
     original_name = attachment.file.name
     with attachment.file.open("rb") as saved:

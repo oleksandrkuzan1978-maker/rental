@@ -1,4 +1,5 @@
-"""Общая обработка ошибок сервисных операций в API."""
+# Общая обработка ошибок сервисных операций в API.
+"""Translate service errors and share API deletion and restoration behavior."""
 
 from __future__ import annotations
 
@@ -20,7 +21,8 @@ OperationResult = TypeVar("OperationResult")
 
 
 class ServiceOperationMixin:
-    """Преобразовать ожидаемые ошибки сервиса в ответы HTTP 400 и 404."""
+    # Преобразовать ожидаемые ошибки сервиса в ответы HTTP 400 и 404.
+    """Translate expected service errors into HTTP 400 or HTTP 404 responses."""
 
     not_found_exceptions: tuple[type[Exception], ...] = ()
     not_found_message: str = "Not found."
@@ -28,7 +30,8 @@ class ServiceOperationMixin:
     def run_operation(
         self, operation: Callable[..., OperationResult], **kwargs: Any,
     ) -> OperationResult:
-        """Выполнить операцию, сохранив её результат."""
+        # Выполнить операцию, сохранив её результат.
+        """Run a service operation and return its result without changing its type."""
         try:
             return operation(**kwargs)
         except self.not_found_exceptions as error:
@@ -38,16 +41,20 @@ class ServiceOperationMixin:
 
 
 class SoftDeleteMixin(ServiceOperationMixin):
-    """Мягко удалить объект от имени текущего пользователя."""
+    # Мягко удалить объект от имени текущего пользователя.
+    """Soft-delete an API object on behalf of the authenticated user."""
 
     def perform_destroy(self, instance: SoftDeleteModel) -> None:
+        """Invoke the object's soft-deletion operation with the current user as actor."""
         self.run_operation(instance.soft_delete, actor=self.request.user)
 
 
 class RestoreMixin(ServiceOperationMixin):
-    """Восстановить объект и вернуть его данные."""
+    # Восстановить объект и вернуть его данные.
+    """Restore an API object and return its serialized state."""
 
     def post(self, request: Request, *args: object, **kwargs: object) -> Response:
+        """Restore the accessible object and return its current API representation."""
         instance = self.get_object()
         instance = self.run_operation(instance.restore, actor=request.user)
         return Response(self.get_serializer(instance).data)

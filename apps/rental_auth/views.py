@@ -1,3 +1,5 @@
+"""Expose registration, JWT issuance and refresh, logout, and password changes."""
+
 from __future__ import annotations
 
 from rest_framework import generics, status
@@ -20,41 +22,48 @@ LogoutView = TokenBlacklistView
 
 
 class AuthThrottleMixin:
-    """Общий лимит запросов для представлений аутентификации."""
+    # Общий лимит запросов для представлений аутентификации.
+    """Apply the shared authentication-request rate limit."""
 
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "auth"
 
 class RefreshView(AuthThrottleMixin, TokenRefreshView):
-    """Обновление JWT с проверкой доступности аккаунта."""
+    # Обновление JWT с проверкой доступности аккаунта.
+    """Refresh JWTs while checking that the account remains available."""
 
     serializer_class = RefreshSerializer
 
 
 class LogoutAllView(APIView):
-    """Представление для отзыва refresh-токенов текущего пользователя."""
+    # Представление для отзыва refresh-токенов текущего пользователя.
+    """Revoke the current user's recorded refresh tokens."""
 
     def post(self, request: Request, *args: object, **kwargs: object) -> Response:
-        """Отозвать refresh-токены пользователя и вернуть HTTP 204."""
+        # Отозвать refresh-токены пользователя и вернуть HTTP 204.
+        """Blacklist all recorded refresh tokens and return HTTP 204."""
         blacklist_all_tokens(request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class LoginView(AuthThrottleMixin, TokenObtainPairView):
-    """Выдача JWT по email и паролю."""
+    # Выдача JWT по email и паролю.
+    """Issue JWTs after validating an email address and password."""
 
     serializer_class = LoginSerializer
 
 
 class RegisterView(AuthThrottleMixin, generics.CreateAPIView):
-    """Представление для регистрации и выдачи токенов новому пользователю."""
+    # Представление для регистрации и выдачи токенов новому пользователю.
+    """Create an account and return its profile and JWT pair."""
 
     serializer_class = UserRegisterSerializer
     authentication_classes = []
     permission_classes = [AllowAny]
 
     def create(self, request: Request, *args: object, **kwargs: object) -> Response:
-        """Зарегистрировать пользователя и вернуть его профиль и пару JWT."""
+        # Зарегистрировать пользователя и вернуть его профиль и пару JWT.
+        """Validate registration, create the user, and return the profile and tokens."""
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
@@ -65,10 +74,12 @@ class RegisterView(AuthThrottleMixin, generics.CreateAPIView):
 
 
 class ChangePasswordView(APIView):
-    """Представление для смены пароля текущего пользователя."""
+    # Представление для смены пароля текущего пользователя.
+    """Change the current user's password and replace their refresh tokens."""
 
     def patch(self, request: Request, *args: object, **kwargs: object) -> Response:
-        """Сменить пароль, отозвать старые refresh-токены и выдать новую пару JWT."""
+        # Сменить пароль, отозвать старые refresh-токены и выдать новую пару JWT.
+        """Save the new password, revoke recorded refresh tokens, and issue a new pair."""
         serializer = ChangePasswordSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         user = serializer.save()

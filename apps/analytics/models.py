@@ -1,4 +1,5 @@
-"""Модели событий просмотра объявлений и поиска жилья."""
+# Модели событий просмотра объявлений и поиска жилья.
+"""Record listing views and accommodation search events."""
 
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -10,7 +11,8 @@ from apps.base.models import UUIDModel, ProtectedDeleteModel
 # Create your models here.
 
 class ListingView(UUIDModel, ProtectedDeleteModel):
-    """Одно открытие страницы объявления."""
+    # Одно открытие страницы объявления.
+    """Record a counted opening of a listing page."""
 
     listing = models.ForeignKey(Listing, on_delete=models.CASCADE, related_name="views", verbose_name=_('Listing'))
     created_at = models.DateTimeField(auto_now_add=True)
@@ -18,7 +20,8 @@ class ListingView(UUIDModel, ProtectedDeleteModel):
     objects = DeleteQuerySet.as_manager()
 
     class Meta:
-        """Настройки таблицы и индекса по объявлению и времени просмотра."""
+        # Настройки таблицы и индекса по объявлению и времени просмотра.
+        """Configure the model's database representation and display settings."""
 
         db_table = 'listing_views'
         indexes = [models.Index(fields=['listing', 'created_at'], name='listing_views_time_idx')]
@@ -39,7 +42,8 @@ class ListingView(UUIDModel, ProtectedDeleteModel):
 
 
 class SearchHistory(UUIDModel, ProtectedDeleteModel):
-    """Один поисковый запрос посетителя."""
+    # Один поисковый запрос посетителя.
+    """Record a search phrase and its optional authenticated user."""
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL
                              , on_delete=models.SET_NULL
@@ -51,7 +55,8 @@ class SearchHistory(UUIDModel, ProtectedDeleteModel):
     objects = DeleteQuerySet.as_manager()
 
     class Meta:
-        """Настройки таблицы и сортировки запросов по времени."""
+        # Настройки таблицы и сортировки запросов по времени.
+        """Configure the model's database representation and display settings."""
 
         db_table = 'search_history'
         ordering = ['-created_at']

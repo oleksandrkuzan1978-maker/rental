@@ -1,4 +1,5 @@
-"""Объявления о недвижимости, вложения, адреса и справочники Германии."""
+# Объявления о недвижимости, вложения, адреса и справочники Германии.
+"""Store listings, attachments, and German location directories."""
 
 from __future__ import annotations
 
@@ -35,7 +36,8 @@ from .utils.variables import (
 
 
 class State(models.Model):
-    """Федеральная земля Германии с двухзначным кодом."""
+    # Федеральная земля Германии с двухзначным кодом.
+    """Identify a German federal state by its two-digit code."""
 
     name = models.CharField(max_length=80, unique=True, verbose_name=_("Federal state"))
     code = models.CharField(max_length=2
@@ -44,7 +46,8 @@ class State(models.Model):
                             , verbose_name=_("Federal state code"))
 
     class Meta:
-        """Настройки таблицы и алфавитной сортировки земель."""
+        # Настройки таблицы и алфавитной сортировки земель.
+        """Configure the model's database representation and display settings."""
 
         db_table = 'states'
         ordering = ['name']
@@ -52,12 +55,14 @@ class State(models.Model):
         verbose_name_plural = _('States')
 
     def __str__(self) -> str:
-        """Вернуть название федеральной земли и её код."""
+        # Вернуть название федеральной земли и её код.
+        """Return the state's display name and code."""
         return f"{_("State")}: {self.name} ({self.code})"
 
 
 class City(models.Model):
-    """Муниципалитет Германии с кодом AGS и ссылкой на федеральную землю."""
+    # Муниципалитет Германии с кодом AGS и ссылкой на федеральную землю.
+    """Store a German municipality with its AGS code and federal state."""
 
     ags = models.CharField(max_length=8, unique=True
                            , validators=[ags_validator]
@@ -68,7 +73,8 @@ class City(models.Model):
                               , verbose_name=_("Federal state"))
 
     class Meta:
-        """Настройки таблицы и алфавитной сортировки муниципалитетов."""
+        # Настройки таблицы и алфавитной сортировки муниципалитетов.
+        """Configure the model's database representation and display settings."""
 
         db_table = 'cities'
         ordering = ['name']
@@ -80,12 +86,14 @@ class City(models.Model):
 )]
 
     def __str__(self) -> str:
-        """Вернуть название муниципалитета и его код AGS."""
+        # Вернуть название муниципалитета и его код AGS.
+        """Return the municipality's display name and AGS code."""
         return f"{_('City')}: {self.name} ({self.ags})"
 
 
 class CityDistrict(models.Model):
-    """Именованная часть муниципалитета с идентификатором из источника."""
+    # Именованная часть муниципалитета с идентификатором из источника.
+    """Store a named district belonging to a municipality."""
 
     city = models.ForeignKey(
         City,
@@ -97,7 +105,8 @@ class CityDistrict(models.Model):
     name = models.CharField(max_length=150, verbose_name=_("CityDistrict name") )
 
     class Meta:
-        """Настройки сортировки и уникальности кода района в пределах города."""
+        # Настройки сортировки и уникальности кода района в пределах города.
+        """Configure the model's database representation and display settings."""
 
         db_table = 'city_districts'
         ordering = ["name", "pk"]
@@ -109,12 +118,14 @@ class CityDistrict(models.Model):
         # ]
 
     def __str__(self) -> str:
-        """Вернуть название района и его города."""
+        # Вернуть название района и его города.
+        """Return the district's display name."""
         return f'{_('District name')}: {self.name}'
 
 
 class Listing(UUIDModel, TimeStampModel, SoftDeleteModel):
-    """Объявление владельца с типом жилья, тарифом и статусом активности."""
+    # Объявление владельца с типом жилья, тарифом и статусом активности.
+    """Store an owner's accommodation offer, publication state, and stay conditions."""
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL
                              , on_delete=models.PROTECT
@@ -181,7 +192,8 @@ class Listing(UUIDModel, TimeStampModel, SoftDeleteModel):
     )
 
     class Meta(SoftDeleteModel.Meta):
-        """Порядок выдачи и допустимые значения цены, комнат и типа жилья."""
+        # Порядок выдачи и допустимые значения цены, комнат и типа жилья.
+        """Configure the model's database representation and display settings."""
 
         db_table = 'listings'
         verbose_name = _('Listing')
@@ -243,8 +255,9 @@ class Listing(UUIDModel, TimeStampModel, SoftDeleteModel):
 ]
 
     def clean(self) -> None:
-        """Проверить, что выбранный район относится к указанному городу
-        и проверить готовность объявления к публикации."""
+        # Проверить, что выбранный район относится к указанному городу
+        # и проверить готовность объявления к публикации.
+        """Check district ownership and require the data needed to publish a listing."""
         super().clean()
         errors = {}
 
@@ -272,12 +285,14 @@ class Listing(UUIDModel, TimeStampModel, SoftDeleteModel):
             raise ValidationError(errors)
 
     def __str__(self) -> str:
-        """Вернуть заголовок объявления вместе с его идентификатором."""
+        # Вернуть заголовок объявления вместе с его идентификатором.
+        """Return the listing title and UUID."""
         return f"Listing: '{self.title}', ({self.pk})"
 
 
 class ListingFile(UUIDModel, TimeStampModel, SoftDeleteModel):
-    """Вложение объявления с названием и путём к файлу в хранилище."""
+    # Вложение объявления с названием и путём к файлу в хранилище.
+    """Store an attachment's title, file, and related listing."""
 
     title = models.CharField(max_length=120, verbose_name=_("Title of the file"))
     file = models.FileField(max_length=255, upload_to=listing_file_upload_to
@@ -289,7 +304,8 @@ class ListingFile(UUIDModel, TimeStampModel, SoftDeleteModel):
                                 , verbose_name=_("Listing"))
 
     class Meta(SoftDeleteModel.Meta):
-        """Настройки таблицы и порядка выдачи вложений."""
+        # Настройки таблицы и порядка выдачи вложений.
+        """Configure the model's database representation and display settings."""
 
         db_table = 'listing_files'
         ordering = ['title', '-created_at']
@@ -297,5 +313,6 @@ class ListingFile(UUIDModel, TimeStampModel, SoftDeleteModel):
         verbose_name_plural = _('Listing files')
 
     def __str__(self) -> str:
-        """Вернуть название вложения."""
+        # Вернуть название вложения.
+        """Return the attachment's display title."""
         return f"ListingFile: {self.title}"

@@ -1,4 +1,5 @@
-"""Настройки административного списка бронирований."""
+# Настройки административного списка бронирований.
+"""Configure booking inspection and related-record links in Django admin."""
 
 from __future__ import annotations
 
@@ -16,7 +17,8 @@ from apps.base.admin import SoftDeleteAdminMixin
 
 @admin.register(Booking)
 class BookingAdmin(SoftDeleteAdminMixin):
-    """Показывает даты, стоимость и статус бронирования в админке."""
+    # Показывает даты, стоимость и статус бронирования в админке.
+    """Display booking details while disabling standard admin creation and editing."""
 
     list_display = (
         "details_link", "listing_link", "tenant_link", "start_date", "end_date",
@@ -42,28 +44,33 @@ class BookingAdmin(SoftDeleteAdminMixin):
 
     @admin.display(description="Booking")
     def details_link(self, obj: Booking) -> SafeString:
-        """Открыть подробности брони, не занимая таблицу полным UUID."""
+        # Открыть подробности брони, не занимая таблицу полным UUID.
+        """Return a safe HTML link to the booking's admin detail page."""
         url = reverse(f"{self.admin_site.name}:bookings_booking_change", args=[obj.pk])
         return format_html('<a href="{}">{}</a>', url, "Details")
 
     @admin.display(description="Listing", ordering="listing__title")
     def listing_link(self, obj: Booking) -> SafeString:
-        """Вернуть ссылку на объявление бронирования."""
+        # Вернуть ссылку на объявление бронирования.
+        """Return a safe HTML link to the related listing."""
         url = reverse(f"{self.admin_site.name}:listings_listing_change", args=[obj.listing_id])
         return format_html('<a href="{}">{}</a>', url, obj.listing.title)
 
     @admin.display(description="Tenant", ordering="user__email")
     def tenant_link(self, obj: Booking) -> SafeString:
-        """Вернуть ссылку на аккаунт арендатора."""
+        # Вернуть ссылку на аккаунт арендатора.
+        """Return a safe HTML link to the tenant's account."""
         url = reverse(f"{self.admin_site.name}:users_user_change", args=[obj.user_id])
         return format_html('<a href="{}">{}</a>', url, obj.user.email)
 
     # Метод has_add_permission Django вызывает, чтобы узнать,
     # разрешено ли добавление объектов через стандартную админку.
     def has_add_permission(self, request: HttpRequest) -> bool:
-        """Запретить стандартное создание брони через админку."""
+        # Запретить стандартное создание брони через админку.
+        """Disable standard booking creation through Django admin."""
         return False
 
     def has_change_permission(self, request: HttpRequest, obj: Booking | None = None) -> bool:
-        """Разрешать изменение брони только через сервисные операции."""
+        # Разрешать изменение брони только через сервисные операции.
+        """Disable standard booking editing so changes use the booking services."""
         return False

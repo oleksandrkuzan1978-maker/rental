@@ -1,4 +1,5 @@
-"""Просмотр и изменение профиля пользователя."""
+# Просмотр и изменение профиля пользователя.
+"""Read user profiles and validate name and phone-number updates."""
 
 from __future__ import annotations
 
@@ -21,19 +22,23 @@ User = get_user_model()
 
 
 class ProfileUserSerializer(serializers.ModelSerializer):
-    """Просмотр профиля и изменение имени и телефона."""
+    # Просмотр профиля и изменение имени и телефона.
+    """Expose the profile and allow changes to the user's name and phone number."""
 
     phone=serializers.CharField(required=False, allow_blank=True, max_length=100)
     phone_country=serializers.ChoiceField(choices=sorted(phonenumbers.SUPPORTED_REGIONS),
                                           required=False, write_only=True,)
 
     class Meta:
+        """Define the model and fields exposed by this serializer."""
+
         model = User
         fields = ["id", "name", "email",
             "phone", "phone_country", "created_at", "updated_at",]
         read_only_fields = ["id", "email", "created_at", "updated_at",]
 
     def validate(self, attrs: dict[str, str]) -> dict[str, str]:
+        """Normalize a supplied phone number to E.164 using its country when needed."""
         attrs = super().validate(attrs)
 
         country = attrs.pop("phone_country", None)
@@ -67,7 +72,8 @@ class ProfileUserSerializer(serializers.ModelSerializer):
     def update(
         self, instance: UserModel, validated_data: dict[str, str],
     ) -> UserModel:
-        """Изменить профиль актуального активного пользователя."""
+        # Изменить профиль актуального активного пользователя.
+        """Lock the active account and save only the submitted profile fields."""
         user = lock_active_user(user=instance)
 
         for field, value in validated_data.items():

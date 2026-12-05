@@ -1,3 +1,5 @@
+"""Log HTTP response status and processing time through the http logger."""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -10,24 +12,26 @@ from time import perf_counter
 logger = logging.getLogger('http')
 
 class RequestLoggingMiddleware:
-    """ Middleware для логирования HTTP-запросов и статусов ответов.
+    # Middleware для логирования HTTP-запросов и статусов ответов.
+    #
+    # Перехватывает входящие HTTP-запросы, передаёт их на дальнейшую
+    # обработку и записывает в лог HTTP-метод, путь запроса
+    # и статус полученного ответа.
+    #
+    # Логи записываются с уровнем INFO через логгер 'http'.
+    """Log completed requests using INFO, WARNING, or ERROR according to response status."""
 
-       Перехватывает входящие HTTP-запросы, передаёт их на дальнейшую
-       обработку и записывает в лог HTTP-метод, путь запроса
-       и статус полученного ответа.
-
-       Логи записываются с уровнем INFO через логгер 'http'.
-       """
     def __init__(self, get_response: Callable[[HttpRequest], HttpResponseBase]) -> None:
-        """ Инициализирует middleware.
-                Args:
-                    get_response: Следующий middleware или обработчик Django,
-                        которому передаётся HTTP-запрос.
-                """
+        # Инициализирует middleware.
+        # Args:
+        #     get_response: Следующий middleware или обработчик Django,
+        #         которому передаётся HTTP-запрос.
+        """Store the next request handler in the middleware chain."""
         self.get_response = get_response
 
     def __call__(self, request: HttpRequest) -> HttpResponseBase:
-        """Записать результат запроса и время его обработки."""
+        # Записать результат запроса и время его обработки.
+        """Return the response and log its method, path, status, duration, and user ID."""
         started = perf_counter()
         response = self.get_response(request)
         duration_ms = (perf_counter() - started) * 1000

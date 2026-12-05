@@ -1,4 +1,5 @@
-"""Проверки прав и бизнес-правил удаления объектов проекта."""
+# Проверки прав и бизнес-правил удаления объектов проекта.
+"""Apply ownership checks and business rules before soft deletion."""
 
 from __future__ import annotations
 
@@ -31,7 +32,8 @@ if TYPE_CHECKING:
 def _mark_deleted(
     obj: SoftDeleteModel, *, now: datetime, actor: User,
 ) -> None:
-    """Записать дату удаления после выполнения бизнес-проверок."""
+    # Записать дату удаления после выполнения бизнес-проверок.
+    """Mark a record as deleted and hide its dependent public content."""
     if obj.deleted_at is not None:
         return
 
@@ -67,7 +69,8 @@ def _mark_deleted(
 def _cancel_booking(
     booking: Booking, *, reason: str, now: datetime,
 ) -> None:
-    """Отменить ожидающую или подтверждённую бронь перед удалением."""
+    # Отменить ожидающую или подтверждённую бронь перед удалением.
+    """Cancel a pending or confirmed booking before hiding its record."""
     if booking.status not in (Status.PENDING, Status.CONFIRMED):
         return
 
@@ -85,7 +88,8 @@ def _cancel_booking(
     ])
 
 def _delete_account(user: User, *, now: datetime, actor: User) -> None:
-    """Удалить аккаунт и собственные записи при отсутствии CONFIRMED."""
+    # Удалить аккаунт и собственные записи при отсутствии CONFIRMED.
+    """Hide an account and its records unless a confirmed booking prevents deletion."""
     owned_ids = set(
         Listing.all_objects.filter(user_id=user.pk)
         .values_list("pk", flat=True)
@@ -143,7 +147,25 @@ def _delete_account(user: User, *, now: datetime, actor: User) -> None:
 def soft_delete_object(
     *, obj: SoftDeleteModel, actor: User | AnonymousUser | None,
 ) -> tuple[int, dict[str, int]]:
-    """Мягко Удалить собственный объект с проверкой прав и обязательств."""
+    # Мягко Удалить собственный объект с проверкой прав и обязательств.
+    """Soft-delete a record after checking ownership and business rules.
+
+    Run the operation atomically. Confirmed bookings can prevent account or
+    listing deletion, and confirmed booking deletion obeys its change deadline.
+
+    Args:
+        obj: The account, listing, attachment, booking, or review to hide.
+        actor: The user requesting the operation.
+
+    Returns:
+        The number of root records deleted and counts keyed by model label.
+        Repeating deletion of an already deleted record returns zero.
+
+    Raises:
+        PermissionDenied: The actor is unavailable or cannot delete the record.
+        ValidationError: A related booking or another business rule blocks deletion.
+        TypeError: The model does not support this deletion operation.
+    """
     actor = lock_active_user(user=actor)
 
     if isinstance(obj, User):

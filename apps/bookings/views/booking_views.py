@@ -1,4 +1,5 @@
-"""Создание, просмотр, редактирование и рассмотрение бронирований."""
+# Создание, просмотр, редактирование и рассмотрение бронирований.
+"""Create, retrieve, edit, list, and decide booking requests."""
 
 from __future__ import annotations
 
@@ -28,25 +29,31 @@ BOOKING_WRITE_THROTTLES = (
 )
 
 class BookingCreateView(CreateAPIView):
-    """Создание заявку текущего пользователя на бронирование."""
+    # Создание заявку текущего пользователя на бронирование.
+    """Create a booking request for the authenticated user."""
+
     serializer_class = BookingSerializer
     permission_classes = (IsAuthenticated,)
     throttle_classes = BOOKING_WRITE_THROTTLES
     throttle_scope = "booking_hour"
 
     def perform_create(self, serializer: BookingSerializer) -> None:
-        """Назначить арендатором авторизованного пользователя."""
+        # Назначить арендатором авторизованного пользователя.
+        """Assign the authenticated user as the new booking's tenant."""
         serializer.save(user=self.request.user)
 
 
 class BookingDetailView(RetrieveAPIView):
-    """Показать заявку её арендатору или владельцу объявления."""
+    # Показать заявку её арендатору или владельцу объявления.
+    """Retrieve a booking visible to its tenant or listing owner."""
+
     serializer_class = BookingSerializer
     permission_classes = (IsAuthenticated,)
 
     def get_queryset(self) -> QuerySet[Booking]:
-        """Доступ к заявке на бронь разрешён, если пользователь
-        является арендатором заявки либо владельцем объявления"""
+        # Доступ к заявке на бронь разрешён, если пользователь
+        # является арендатором заявки либо владельцем объявления
+        """Allow tenants to read their requests and owners to read non-draft requests."""
         if getattr(self, "swagger_fake_view", False):
             return Booking.objects.none()
         return (Booking.objects.all().select_related('user')
@@ -56,7 +63,9 @@ class BookingDetailView(RetrieveAPIView):
 
 
 class BookingDecisionView(ServiceOperationMixin, GenericAPIView):
-    """Принять решение владельца по ожидающей заявке."""
+    # Принять решение владельца по ожидающей заявке.
+    """Apply the listing owner's decision through the booking service."""
+
     not_found_exceptions = (Booking.DoesNotExist,)
     not_found_message = "Not found."
 
@@ -64,7 +73,8 @@ class BookingDecisionView(ServiceOperationMixin, GenericAPIView):
     permission_classes = (IsAuthenticated,)
 
     def get_queryset(self) -> QuerySet[Booking]:
-        """Разрешить доступ к заявкам на собственные объявления."""
+        # Разрешить доступ к заявкам на собственные объявления.
+        """Return non-draft requests for listings owned by the current user."""
         if getattr(self, "swagger_fake_view", False):
             return Booking.objects.none()
         return Booking.objects.filter(
@@ -72,7 +82,8 @@ class BookingDecisionView(ServiceOperationMixin, GenericAPIView):
         ).exclude(status=Status.DRAFT)
 
     def patch(self, request: Request, *args: object, **kwargs: object) -> Response:
-        """Подтвердить или отклонить заявку через сервис."""
+        # Подтвердить или отклонить заявку через сервис.
+        """Validate the approval flag and return the resulting booking state."""
         # get_object ищет заявку только в разрешённой выборке.
         booking = self.get_object()
         # Проверяем наличие и корректность поля approve.
@@ -90,43 +101,55 @@ class BookingDecisionView(ServiceOperationMixin, GenericAPIView):
         )
 
 class BookingUpdateView(UpdateAPIView):
+    """Update an owned booking through the request-editing serializer."""
+
     serializer_class = BookingUpdateSerializer
     permission_classes = (IsAuthenticated,)
     throttle_classes = BOOKING_WRITE_THROTTLES
     throttle_scope = "booking_hour"
 
     def get_queryset(self) -> QuerySet[Booking]:
+        """Restrict booking editing to requests created by the current user."""
         if getattr(self, "swagger_fake_view", False):
             return Booking.objects.none()
         return Booking.objects.all().filter(user=self.request.user)
 
 
 class MyBookingListView(ListAPIView):
-    """Вернуть собственные неудалённые бронирования арендатора."""
+    # Вернуть собственные неудалённые бронирования арендатора.
+    """List the current tenant's undeleted booking requests."""
+
     serializer_class = BookingSerializer
     filterset_fields = ("status",)
     ordering_fields = ("created_at", "start_date", "end_date")
     ordering = ("-created_at", "pk")
 
     def get_queryset(self) -> QuerySet[Booking]:
-        """Выбрать бронирования текущего пользователя."""
+        # Выбрать бронирования текущего пользователя.
+        """Return the user's undeleted requests with tenant details."""
         return Booking.objects.filter(user=self.request.user).select_related("user")
 
 
 class IncomingBookingListView(MyBookingListView):
-    """Вернуть неудалённые заявки на объявления текущего владельца."""
+    # Вернуть неудалённые заявки на объявления текущего владельца.
+    """List non-draft requests for listings owned by the current user."""
+
     def get_queryset(self) -> QuerySet[Booking]:
-        """Выбрать бронирования собственных объявлений."""
+        # Выбрать бронирования собственных объявлений.
+        """Return incoming requests without exposing tenants' drafts."""
         return (Booking.objects.filter(listing__user=self.request.user)
                 .exclude(status=Status.DRAFT).select_related("user"))
 
 
 class MyDeletedBookingListView(MyBookingListView):
-    """Вернуть собственные мягко удалённые бронирования."""
+    # Вернуть собственные мягко удалённые бронирования.
+    """List the current tenant's soft-deleted booking requests."""
+
     ordering = ("-deleted_at", "pk")
 
     def get_queryset(self) -> QuerySet[Booking]:
-        """Выбрать удалённые бронирования текущего арендатора."""
+        # Выбрать удалённые бронирования текущего арендатора.
+        """Return the user's deleted requests with tenant details."""
         return Booking.deleted_objects.filter(user=self.request.user).select_related("user")
 
 

@@ -1,4 +1,5 @@
-"""Менеджер создания пользователей и администраторов с входом по email."""
+# Менеджер создания пользователей и администраторов с входом по email.
+"""Create email-based user accounts and select active account records."""
 
 from __future__ import annotations
 
@@ -15,15 +16,17 @@ from apps.base.managers import SoftDeleteQuerySet
 
 
 class AllUserManager(BaseUserManager.from_queryset(SoftDeleteQuerySet)):
-    """Создание пользователей с нормализацией email и хешированием пароля."""
+    # Создание пользователей с нормализацией email и хешированием пароля.
+    """Create users and superusers while retaining access to deleted account records."""
+
     # в коде регистрации пользователя использовать этот метод: User.objects.create_user(email=..., password=...)
     def create_user(self, email: str, password: str, **extra_fields: Any) -> User: # **extra_fields передаёт дополнительные поля:
                                                                  # имя, фамилию, username и другие.
-        """Создать и вернуть пользователя с хешированным паролем.
-
-        Требуются email, password и name в extra_fields. При отсутствии
-        любого из этих значений вызвать ValueError.
-        """
+        # Создать и вернуть пользователя с хешированным паролем.
+        #
+        # Требуются email, password и name в extra_fields. При отсутствии
+        # любого из этих значений вызвать ValueError.
+        """Create a named user with a normalized email address and a hashed password."""
         if not email:
             raise ValueError(_('Users must have an email address'))
         if not password:
@@ -41,11 +44,11 @@ class AllUserManager(BaseUserManager.from_queryset(SoftDeleteQuerySet)):
         return user
 
     def create_superuser(self, email: str, password: str, **extra_fields: Any) -> User:
-        """Создать и вернуть активного суперпользователя с доступом в админку.
-
-        Параметры передаются в create_user. Если is_staff, is_superuser
-        или is_active явно отключены, вызвать ValueError.
-        """
+        # Создать и вернуть активного суперпользователя с доступом в админку.
+        #
+        # Параметры передаются в create_user. Если is_staff, is_superuser
+        # или is_active явно отключены, вызвать ValueError.
+        """Create an active staff superuser after validating the required permission flags."""
 
         for field in ("is_staff", "is_superuser", "is_active"):
             value = extra_fields.setdefault(field, True)
@@ -66,10 +69,12 @@ class AllUserManager(BaseUserManager.from_queryset(SoftDeleteQuerySet)):
         return self.create_user(email, password, **extra_fields)
 
 class UserManager(AllUserManager):
-    """Создание пользователей и выборка неудалённых аккаунтов."""
+    # Создание пользователей и выборка неудалённых аккаунтов.
+    """Create users and exclude soft-deleted accounts from ordinary queries."""
 
     def get_queryset(self) -> SoftDeleteQuerySet:
-        """Исключить мягко удалённые аккаунты."""
+        # Исключить мягко удалённые аккаунты.
+        """Exclude accounts with a deletion timestamp."""
         return super().get_queryset().filter(
             deleted_at__isnull=True,
         )

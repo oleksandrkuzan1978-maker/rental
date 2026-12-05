@@ -1,4 +1,5 @@
-"""Настройки административного списка отзывов арендаторов."""
+# Настройки административного списка отзывов арендаторов.
+"""Configure review inspection and related-record links in Django admin."""
 
 from __future__ import annotations
 
@@ -20,7 +21,8 @@ from apps.base.admin import SoftDeleteAdminMixin
 
 @admin.register(Review)
 class ReviewAdmin(SoftDeleteAdminMixin):
-    """Настройки просмотра и поиска отзывов в админке."""
+    # Настройки просмотра и поиска отзывов в админке.
+    """Display reviews and related records without standard admin creation or editing."""
 
     list_display = ("listing_link", "author_link", "rating", "created_at")
     list_display_links = ("rating",)
@@ -38,26 +40,31 @@ class ReviewAdmin(SoftDeleteAdminMixin):
 
     @admin.display(description="Listing", ordering="booking__listing__title")
     def listing_link(self, obj: Review) -> SafeString:
-        """Вернуть ссылку на объявление из бронирования."""
+        # Вернуть ссылку на объявление из бронирования.
+        """Return a safe HTML link to the reviewed listing."""
         url = reverse(f"{self.admin_site.name}:listings_listing_change", args=[obj.booking.listing_id])
         return format_html('<a href="{}">{}</a>', url, obj.booking.listing.title)
 
     @admin.display(description="Author", ordering="booking__user__email")
     def author_link(self, obj: Review) -> SafeString:
-        """Вернуть ссылку на аккаунт автора отзыва."""
+        # Вернуть ссылку на аккаунт автора отзыва.
+        """Return a safe HTML link to the review author's account."""
         url = reverse(f"{self.admin_site.name}:users_user_change", args=[obj.booking.user_id])
         return format_html('<a href="{}">{}</a>', url, obj.booking.user.email)
 
     @admin.display(description="Booking")
     def booking_link(self, obj: Review) -> SafeString:
-        """Вернуть ссылку на бронирование отзыва."""
+        # Вернуть ссылку на бронирование отзыва.
+        """Return a safe HTML link to the reviewed booking."""
         url = reverse(f"{self.admin_site.name}:bookings_booking_change", args=[obj.booking_id])
         return format_html('<a href="{}">{}</a>', url, obj.booking_id)
 
     def has_add_permission(self, request: HttpRequest) -> bool:
-        """Запретить создание отзывов через административную панель."""
+        # Запретить создание отзывов через административную панель.
+        """Disable review creation through Django admin."""
         return False
 
     def has_change_permission(self, request: HttpRequest, obj: Review | None = None) -> bool:
-        """Запретить стандартное редактирование отзыва."""
+        # Запретить стандартное редактирование отзыва.
+        """Disable standard editing of reviews through Django admin."""
         return False

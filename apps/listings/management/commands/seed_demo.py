@@ -1,7 +1,7 @@
-"""Заполнение таблиц проекта демонстрационными данными.
-
-Запустите python manage.py seed_demo после миграций и импорта городов.
-"""
+# Заполнение таблиц проекта демонстрационными данными.
+#
+# Запустите python manage.py seed_demo после миграций и импорта городов.
+"""Create demonstration accounts, listings, bookings, reviews, and search events."""
 
 from __future__ import annotations
 
@@ -37,13 +37,15 @@ DEMO_PNG = b64decode(
 
 
 class Command(BaseCommand):
-    """Команда Django для создания демонстрационных записей и вложений."""
+    # Команда Django для создания демонстрационных записей и вложений.
+    """Create a demonstration dataset and its image attachments."""
 
     help = "Create demo users, listings, bookings, a review, and analytics events."
     requires_migrations_checks = True
 
     def handle(self, *args: str, **options: Any) -> None:
-        """Создать демонстрационные данные и очистить новые файлы при ошибке."""
+        # Создать демонстрационные данные и очистить новые файлы при ошибке.
+        """Create demo data atomically and remove newly stored files if the operation fails."""
         saved_files = []
         try:
             with transaction.atomic(durable=True):
@@ -60,11 +62,11 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Demo data created successfully."))
 
     def seed(self, saved_files: list[tuple[Storage, str]]) -> None:
-        """Создать тестовые аккаунты, объявления, бронирования и события.
-
-        В saved_files добавить пары из хранилища и пути, чтобы вызывающий
-        метод мог удалить созданные файлы при откате.
-        """
+        # Создать тестовые аккаунты, объявления, бронирования и события.
+        #
+        # В saved_files добавить пары из хранилища и пути, чтобы вызывающий
+        # метод мог удалить созданные файлы при откате.
+        """Create demo records and track stored files for cleanup if the transaction fails."""
         if User.all_objects.filter(email__in=(LANDLORD_EMAIL, TENANT_EMAIL)).exists():
             raise CommandError("Demo accounts already exist. No new data was created.")
 

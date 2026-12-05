@@ -1,4 +1,5 @@
-"""Интеграционные тесты создания, редактирования и восстановления отзывов."""
+# Интеграционные тесты создания, редактирования и восстановления отзывов.
+"""Test review ownership, completed-booking rules, ratings, and review-period limits."""
 
 from datetime import timedelta
 from types import SimpleNamespace
@@ -19,7 +20,8 @@ from apps.users.models import User
 
 @pytest.fixture
 def review_context(db):
-    """Подготовить завершённую бронь с открытым сроком для отзыва."""
+    # Подготовить завершённую бронь с открытым сроком для отзыва.
+    """Create a completed booking whose review period is still open."""
     owner = User.objects.create_user(
         name="Owner", email="owner@example.com", password="TestPassword123!",
     )
@@ -43,6 +45,7 @@ def review_context(db):
 
 @pytest.mark.parametrize("rating", [1, 5])
 def test_tenant_can_create_review_with_boundary_rating(review_context, rating):
+    """Allow the booking tenant to create a review with either valid boundary rating."""
     context = review_context
     review = services.create_review(
         user=context.tenant, booking_id=context.booking.pk,
@@ -56,6 +59,7 @@ def test_tenant_can_create_review_with_boundary_rating(review_context, rating):
 
 
 def test_other_user_cannot_create_review(review_context):
+    """Prevent another user, including the listing owner, from reviewing the tenant's booking."""
     context = review_context
     # Даже владелец объявления не является автором заявки арендатора.
     with pytest.raises(PermissionDenied):
@@ -69,6 +73,7 @@ def test_other_user_cannot_create_review(review_context):
     "status", [Status.DRAFT, Status.PENDING, Status.CONFIRMED, Status.REJECTED, Status.CANCELLED],
 )
 def test_only_completed_booking_can_be_reviewed(review_context, status):
+    """Reject reviews for every booking status other than completed."""
     context = review_context
     Booking.all_objects.filter(pk=context.booking.pk).update(status=status)
     with pytest.raises(ValidationError):
@@ -79,6 +84,7 @@ def test_only_completed_booking_can_be_reviewed(review_context, status):
 
 
 def test_second_review_for_same_booking_is_rejected(review_context):
+    """Reject a duplicate review without changing the original review."""
     context = review_context
     original = services.create_review(
         user=context.tenant, booking_id=context.booking.pk,
@@ -95,6 +101,7 @@ def test_second_review_for_same_booking_is_rejected(review_context):
 
 
 def test_tenant_can_update_review_within_allowed_period(review_context):
+    """Allow the tenant to update a review while its review period is open."""
     context = review_context
     review = services.create_review(
         user=context.tenant, booking_id=context.booking.pk,
@@ -113,6 +120,7 @@ def test_tenant_can_update_review_within_allowed_period(review_context):
 @pytest.mark.parametrize("operation", ["create", "update"])
 @pytest.mark.parametrize("rating", [0, 6])
 def test_rating_outside_allowed_range_is_rejected(review_context, operation, rating):
+    """Reject ratings outside one to five during review creation and editing."""
     context = review_context
     if operation == "update":
         review = services.create_review(
@@ -147,6 +155,7 @@ def test_rating_outside_allowed_range_is_rejected(review_context, operation, rat
     ],
 )
 def test_review_period_boundary(review_context, monkeypatch, operation, offset, allowed):
+    """Check review creation and editing immediately before, at, and after the deadline."""
     context = review_context
     if operation == "update":
         review = services.create_review(
@@ -158,6 +167,7 @@ def test_review_period_boundary(review_context, monkeypatch, operation, offset, 
     monkeypatch.setattr(validators.timezone, "now", lambda: check_time)
 
     def perform():
+        """Run the selected review-creation or review-update operation."""
         if operation == "create":
             return services.create_review(
                 user=context.tenant, booking_id=context.booking.pk,
@@ -189,7 +199,8 @@ def test_review_period_boundary(review_context, monkeypatch, operation, offset, 
     (timedelta(microseconds=1), False),
 ])
 def test_restore_review_period_boundary(review_context, monkeypatch, offset, allowed):
-    """Восстановление учитывает первоначальный срок, а не дату удаления."""
+    # Восстановление учитывает первоначальный срок, а не дату удаления.
+    """Apply the original review deadline when restoring a deleted review."""
     context = review_context
     review = services.create_review(
         user=context.tenant, booking_id=context.booking.pk, rating=5,
@@ -209,7 +220,8 @@ def test_restore_review_period_boundary(review_context, monkeypatch, offset, all
 
 
 def test_superuser_can_restore_expired_review(review_context, monkeypatch):
-    """Суперпользователь восстанавливает отзыв после истечения срока."""
+    # Суперпользователь восстанавливает отзыв после истечения срока.
+    """Allow a superuser to restore an expired review that its author cannot restore."""
     context = review_context
     review = services.create_review(
         user=context.tenant, booking_id=context.booking.pk, rating=5,
@@ -228,7 +240,8 @@ def test_superuser_can_restore_expired_review(review_context, monkeypatch):
 
 
 def test_review_can_be_deleted_after_period(review_context, monkeypatch):
-    """Истечение срока не запрещает автору удалить свой отзыв."""
+    # Истечение срока не запрещает автору удалить свой отзыв.
+    """Allow authors to delete their reviews after the review period has ended."""
     context = review_context
     review = services.create_review(
         user=context.tenant, booking_id=context.booking.pk, rating=5,

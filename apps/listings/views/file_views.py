@@ -1,4 +1,5 @@
-"""Загрузка, мягкое удаление, восстановление и просмотр удалённых вложений."""
+# Загрузка, мягкое удаление, восстановление и просмотр удалённых вложений.
+"""Upload, soft-delete, restore, and list deleted listing attachments."""
 
 from __future__ import annotations
 
@@ -13,13 +14,16 @@ from ..serializers import ListingFileCreateSerializer, ListingFileSerializer
 
 
 class ListingFileCreateView(CreateAPIView):
-    """Загрузить вложение в собственное неудалённое объявление."""
+    # Загрузить вложение в собственное неудалённое объявление.
+    """Upload an attachment through the ownership-checked serializer."""
 
     serializer_class = ListingFileCreateSerializer
 
 
 class ListingFileDeleteView(SoftDeleteMixin, DestroyAPIView):
-    """Мягко удалить вложение собственного объявления."""
+    # Мягко удалить вложение собственного объявления.
+    """Soft-delete an attachment of a listing owned by the current user."""
+
     not_found_exceptions = (ListingFile.DoesNotExist, Listing.DoesNotExist)
     not_found_message = "File or listing not found."
 
@@ -28,7 +32,8 @@ class ListingFileDeleteView(SoftDeleteMixin, DestroyAPIView):
     filter_backends = []
 
     def get_queryset(self) -> QuerySet[ListingFile]:
-        """Разрешить доступ к неудалённым вложениям своих объявлений."""
+        # Разрешить доступ к неудалённым вложениям своих объявлений.
+        """Return undeleted attachments belonging to the user's listings."""
         if getattr(self, "swagger_fake_view", False):
             return ListingFile.objects.none()
         return ListingFile.objects.filter(
@@ -37,7 +42,9 @@ class ListingFileDeleteView(SoftDeleteMixin, DestroyAPIView):
 
 
 class ListingFileRestoreView(RestoreMixin, GenericAPIView):
-    """Восстановить вложение собственного объявления."""
+    # Восстановить вложение собственного объявления.
+    """Restore an attachment of a listing owned by the current user."""
+
     not_found_exceptions = (ListingFile.DoesNotExist, Listing.DoesNotExist)
     not_found_message = "File or listing not found."
 
@@ -46,7 +53,8 @@ class ListingFileRestoreView(RestoreMixin, GenericAPIView):
     filter_backends = []
 
     def get_queryset(self) -> QuerySet[ListingFile]:
-        """Разрешить доступ к удалённым вложениям своих объявлений."""
+        # Разрешить доступ к удалённым вложениям своих объявлений.
+        """Return deleted attachments belonging to the user's listings."""
         if getattr(self, "swagger_fake_view", False):
             return ListingFile.objects.none()
         return ListingFile.deleted_objects.filter(
@@ -55,12 +63,15 @@ class ListingFileRestoreView(RestoreMixin, GenericAPIView):
 
 
 class MyDeletedListingFileListView(ListAPIView):
-    """Вернуть удалённые вложения собственного объявления."""
+    # Вернуть удалённые вложения собственного объявления.
+    """List deleted attachments of one of the user's listings."""
+
     serializer_class = ListingFileSerializer
     filter_backends = []
 
     def get_queryset(self) -> QuerySet[ListingFile]:
-        """Проверить владельца объявления и выбрать удалённые вложения."""
+        # Проверить владельца объявления и выбрать удалённые вложения.
+        """Verify listing ownership and return its deleted attachments."""
         listing = get_object_or_404(Listing.all_objects,
                                     pk=self.kwargs['listing_id'],
                                     user=self.request.user,)

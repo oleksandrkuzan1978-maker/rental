@@ -1,4 +1,5 @@
-"""Отправка уведомлений участникам бронирования."""
+# Отправка уведомлений участникам бронирования.
+"""Send booking emails without letting delivery failures interrupt business operations."""
 
 from __future__ import annotations
 
@@ -20,7 +21,18 @@ def send_booking_emails(
     body: str,
     recipients: Iterable[str],
 ) -> None:
-    """Попытаться отправить письмо каждому участнику бронирования."""
+    # Попытаться отправить письмо каждому участнику бронирования.
+    """Send the booking message separately to each recipient.
+
+    Log delivery errors and continue with the remaining recipients instead of
+    letting email failures interrupt the booking operation.
+
+    Args:
+        booking_id: The booking identifier included in log messages.
+        subject: The email subject.
+        body: The plain-text email message.
+        recipients: The email addresses to notify.
+    """
 
     for recipient in recipients:
 

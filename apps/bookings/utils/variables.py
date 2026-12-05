@@ -1,4 +1,5 @@
-"""Настройки бронирования."""
+# Настройки бронирования.
+"""Define booking date limits, cancellation notice, and editable request fields."""
 from datetime import timedelta
 
 MAINTENANCE_BATCH_SIZE = 100 # Максимальное количество записей за один запуск фоновой команды.

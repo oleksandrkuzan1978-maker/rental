@@ -1,4 +1,5 @@
-"""Редактирование и повторная подача бронирований."""
+# Редактирование и повторная подача бронирований.
+"""Edit booking requests and process resubmissions without losing confirmed data."""
 
 from __future__ import annotations
 
@@ -38,7 +39,28 @@ def update_booking(
     changes: Mapping[str, date | str | int | bool],
     accepted_total_price: Decimal | None = None,
 ) -> Booking:
-    """Изменить заявку; при отказе сохранить прежнюю подтверждённую бронь."""
+    # Изменить заявку; при отказе сохранить прежнюю подтверждённую бронь.
+    """Edit an owned request and process any submission or resubmission.
+
+    Lock the active user, listing, and booking before applying changes. A failed
+    edit leaves an existing confirmed booking unchanged; validation refusals
+    also notify its tenant. Price-consent requests do not send a refusal email.
+
+    Args:
+        user: The tenant requesting the edit.
+        booking_id: The request to update.
+        changes: Submitted editable fields and an optional draft or pending status.
+        accepted_total_price: The exact proposed price accepted by the tenant.
+
+    Returns:
+        The current booking after applying and processing the changes.
+
+    Raises:
+        PermissionDenied: The user is unavailable or is not the booking's tenant.
+        ValidationError: The request cannot be edited or its new data is invalid.
+        PriceConfirmationRequired: A changed confirmed total requires consent.
+        Booking.DoesNotExist: The booking or its expected listing link is absent.
+    """
     was_confirmed = False
     changes = dict(changes)
 

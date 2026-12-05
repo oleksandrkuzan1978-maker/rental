@@ -1,4 +1,5 @@
-"""Создание и представление бронирований."""
+# Создание и представление бронирований.
+"""Validate booking creation and serialize booking details and permitted contacts."""
 
 from __future__ import annotations
 
@@ -15,7 +16,9 @@ from ..utils.choices import Status
 
 
 class BookingSerializer(ContactModelSerializer):
-    """Создание и представление бронирования."""
+    # Создание и представление бронирования.
+    """Create booking requests and expose their current state and permitted contacts."""
+
     status = serializers.ChoiceField(
         choices=(Status.DRAFT, Status.PENDING), required=False,
     )
@@ -28,6 +31,8 @@ class BookingSerializer(ContactModelSerializer):
 
     # Клиент может запросить только черновик или подачу; итог назначает сервис.
     class Meta:
+        """Define the model and fields exposed by this serializer."""
+
         model = Booking
         fields = [
             "id", "user", "listing", "start_date",
@@ -47,6 +52,7 @@ class BookingSerializer(ContactModelSerializer):
                                                                 # игнорируются при проверке входящих данных.
                                                                 # Их назначает сервер.
     def create(self, validated_data: dict[str, Any]) -> Booking:
+        """Create a request through the booking service and translate validation errors."""
         listing_obj = validated_data.pop("listing")
         try:
             return create_booking(listing_id=listing_obj.pk,
@@ -60,7 +66,8 @@ class BookingSerializer(ContactModelSerializer):
             raise serializers.ValidationError(detail) from error
 
     def _contacts_are_available(self, booking: Booking) -> bool:
-        """Разрешить выдачу контактов автору либо после подтверждения брони."""
+        # Разрешить выдачу контактов автору либо после подтверждения брони.
+        """Allow contact access to the tenant or after confirmation or completion."""
         request = self.context.get("request")
 
         if request is None or not request.user.is_authenticated:
@@ -72,14 +79,16 @@ class BookingSerializer(ContactModelSerializer):
         )
 
     def get_contact_phone(self, obj: Booking) -> str:
-        """Вернуть телефон только при разрешённом раскрытии контактов."""
+        # Вернуть телефон только при разрешённом раскрытии контактов.
+        """Return the visible phone number only when contact access is allowed."""
         if not self._contacts_are_available(obj):
             return ""
 
         return super().get_contact_phone(obj)
 
     def get_contact_email(self, obj: Booking) -> str:
-        """Вернуть email только при разрешённом раскрытии контактов."""
+        # Вернуть email только при разрешённом раскрытии контактов.
+        """Return the visible email address only when contact access is allowed."""
         if not self._contacts_are_available(obj):
             return ""
 
