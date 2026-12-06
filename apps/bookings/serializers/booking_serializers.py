@@ -93,36 +93,6 @@ class BookingSerializer(ContactModelSerializer):
         review = getattr(obj, "reviews", None)
         return review is not None and review.deleted_at is not None
 
-    def _contacts_are_available(self, booking: Booking) -> bool:
-        # Разрешить выдачу контактов автору либо после подтверждения брони.
-        """Allow contact access to the tenant or after confirmation or completion."""
-        request = self.context.get("request")
-
-        if request is None or not request.user.is_authenticated:
-            return False
-
-        return (
-                booking.user_id == request.user.pk
-                or booking.status in (Status.CONFIRMED, Status.COMPLETED)
-        )
-
-    def get_contact_phone(self, obj: Booking) -> str:
-        # Вернуть телефон только при разрешённом раскрытии контактов.
-        """Return the visible phone number only when contact access is allowed."""
-        if not self._contacts_are_available(obj):
-            return ""
-
-        return super().get_contact_phone(obj)
-
-    def get_contact_email(self, obj: Booking) -> str:
-        # Вернуть email только при разрешённом раскрытии контактов.
-        """Return the visible email address only when contact access is allowed."""
-        if not self._contacts_are_available(obj):
-            return ""
-
-        return super().get_contact_email(obj)
-
-
 class BookingResponseSerializer(BookingSerializer):
     """Describe every server-assigned status in booking responses."""
 

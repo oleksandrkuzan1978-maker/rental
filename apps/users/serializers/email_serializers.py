@@ -33,7 +33,7 @@ class ChangeEmailSerializer(serializers.Serializer):
 
         if not user.check_password(value):
             raise serializers.ValidationError(
-                _("Incorrect current password.")
+                _("Incorrect current password."), code="incorrect_password",
             )
 
         return value
@@ -47,7 +47,7 @@ class ChangeEmailSerializer(serializers.Serializer):
             email__iexact=email,
         ).exclude(pk=user.pk).exists():
             raise serializers.ValidationError(
-                _("This email is already in use.")
+                _("This email is already in use."), code="email_taken",
             )
 
         return email
@@ -71,7 +71,7 @@ class ChangeEmailSerializer(serializers.Serializer):
             if email_taken:
                 raise serializers.ValidationError({
                     "email": _("This email is already in use."),
-                }) from error
+                }, code="email_taken") from error
 
             raise
 

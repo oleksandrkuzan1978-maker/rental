@@ -109,3 +109,53 @@ def test_wrong_password_does_not_issue_tokens(auth_client, registered_user):
     assert response.status_code == 401, response.data
     assert "access" not in response.data
     assert "refresh" not in response.data
+
+def test_registration_password_errors_have_translation_codes(auth_client):
+    """Preserve Django password-validator codes for translated client messages."""
+    response = auth_client.post(reverse("register"), {
+        "name": "New user", "email": "new@example.com", "password": "123",
+    }, format="json")
+    assert response.status_code == 400
+    codes = response.data["error_codes"]["password"]
+    assert "password_too_short" in codes
+    assert "password_entirely_numeric" in codes
+    assert not User.all_objects.filter(email="new@example.com").exists()
+
+
+def test_wrong_current_password_has_specific_code(auth_client, registered_user):
+    """Explain a failed password change without changing the saved password."""
+    auth_client.force_authenticate(registered_user)
+    response = auth_client.patch(reverse("password_change"), {
+        "old_password": "WrongPassword123!", "new_password": "DifferentSecurePhrase2026!",
+    }, format="json")
+    assert response.status_code == 400
+    assert response.data["error_codes"]["old_password"] == ["incorrect_password"]
+    registered_user.refresh_from_db()
+    assert registered_user.check_password(PASSWORD)
+
+
+def test_unchanged_password_has_specific_code(auth_client, registered_user):
+    """Require a different password and expose the reason on its field."""
+    auth_client.force_authenticate(registered_user)
+    response = auth_client.patch(reverse("password_change"), {
+        "old_password": PASSWORD, "new_password": PASSWORD,
+    }, format="json")
+    assert response.status_code == 400
+    assert response.data["error_codes"]["new_password"] == ["password_unchanged"]
+
+
+def test_password_change_issues_working_replacement_tokens(auth_client, registered_user):
+    """Keep the active client signed in while rejecting its previous JWT pair."""
+    old_pair = auth_client.post(reverse("login"), {
+        "email": registered_user.email, "password": PASSWORD,
+    }, format="json").data
+    auth_client.credentials(HTTP_AUTHORIZATION=f"Bearer {old_pair['access']}")
+    response = auth_client.patch(reverse("password_change"), {
+        "old_password": PASSWORD, "new_password": "DifferentSecurePhrase2026!",
+    }, format="json")
+    assert response.status_code == 200, response.data
+    assert auth_client.get(reverse("user_me")).status_code == 401
+    auth_client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
+    assert auth_client.get(reverse("user_me")).status_code == 200
+    refresh = auth_client.post(reverse("token_refresh"), {"refresh": old_pair["refresh"]}, format="json")
+    assert refresh.status_code == 401

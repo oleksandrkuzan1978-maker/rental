@@ -23,6 +23,8 @@ class DecisionReason(models.TextChoices):
     AUTO_CONFIRMED = "auto_confirmed", _("Automatically confirmed")
     OWNER_CONFIRMED = "owner_confirmed", _("Confirmed by the owner")
     OWNER_CANCELLED = "owner_cancelled", _("Cancelled by the listing owner")
+    AUTO_COMPLETED = "auto_completed", _("Automatically completed")
+    OWNER_COMPLETED = "owner_completed", _("Completed by the listing owner")
 
     CAPACITY_EXCEEDED = "capacity_exceeded", _("Guest capacity exceeded")
     PETS_NOT_ALLOWED = "pets_not_allowed", _("Pets are not allowed")

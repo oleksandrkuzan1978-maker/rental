@@ -14,7 +14,7 @@ from apps.bookings.models import Booking
 from apps.base.views import RestoreMixin, SoftDeleteMixin
 
 from ..models import Review
-from ..serializers import ReviewSerializer
+from ..serializers import ReviewSerializer, PrivateReviewSerializer
 
 
 class ReviewDeleteView(SoftDeleteMixin, DestroyAPIView):
@@ -43,7 +43,7 @@ class ReviewRestoreView(RestoreMixin, GenericAPIView):
     not_found_message = "Review or booking not found."
 
 
-    serializer_class = ReviewSerializer
+    serializer_class = PrivateReviewSerializer
     filter_backends = []
 
     def get_queryset(self) -> QuerySet[Review]:
@@ -60,7 +60,7 @@ class MyDeletedReviewListView(ListAPIView):
     # Вернуть собственные мягко удалённые отзывы.
     """List the current user's soft-deleted reviews."""
 
-    serializer_class = ReviewSerializer
+    serializer_class = PrivateReviewSerializer
     filter_backends = []
 
     def get_queryset(self) -> QuerySet[Review]:
@@ -69,6 +69,6 @@ class MyDeletedReviewListView(ListAPIView):
         return (
             Review.deleted_objects
             .filter(booking__user=self.request.user)
-            .select_related("booking__user")
+            .select_related("booking__user", "booking__listing")
             .order_by("-deleted_at", "pk")
         )

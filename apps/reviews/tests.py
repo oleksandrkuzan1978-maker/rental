@@ -251,3 +251,71 @@ def test_review_can_be_deleted_after_period(review_context, monkeypatch):
     review.soft_delete(actor=context.tenant)
     review.refresh_from_db()
     assert review.deleted_at == check_time
+
+@pytest.mark.parametrize(
+    ("state", "expected"),
+    [("active", ["edit", "delete"]), ("expired", ["delete"]),
+     ("deleted", ["restore"]), ("expired_deleted", []),
+     ("booking_deleted", ["delete"]), ("admin_deleted", [])],
+)
+def test_private_review_capabilities_match_review_rules(review_context, state, expected):
+    """Expose author operations and deadlines without giving owners author powers."""
+    from rest_framework.test import APIClient
+    context = review_context
+    review = services.create_review(user=context.tenant, booking_id=context.booking.pk, rating=4)
+    if "expired" in state:
+        Booking.all_objects.filter(pk=context.booking.pk).update(
+            decided_at=timezone.now() - REVIEW_CREATION_PERIOD - timedelta(seconds=1),
+        )
+    deleted = state in ("deleted", "expired_deleted", "admin_deleted")
+    if deleted:
+        Review.all_objects.filter(pk=review.pk).update(
+            deleted_at=timezone.now(), restore_requires_superuser=state == "admin_deleted",
+        )
+    if state == "booking_deleted":
+        Booking.all_objects.filter(pk=context.booking.pk).update(deleted_at=timezone.now())
+    client = APIClient()
+    client.force_authenticate(context.tenant)
+    path = "/api/v1/reviews/mine/deleted/" if deleted else "/api/v1/reviews/mine/"
+    response = client.get(path)
+    assert response.status_code == 200
+    result = response.data["results"][0]
+    assert result["available_actions"] == expected
+    assert result["review_period_ends_at"] is not None
+    assert result["booking_id"] == str(context.booking.pk)
+    if not deleted:
+        client.force_authenticate(context.owner)
+        response = client.get(f"/api/v1/reviews/{review.pk}/")
+        assert response.status_code == 200
+        assert response.data["available_actions"] == []
+
+
+def test_restored_review_returns_private_navigation_and_actions(review_context):
+    """Return the restored review with the links and capabilities needed by its author."""
+    from rest_framework.test import APIClient
+    context = review_context
+    review = services.create_review(user=context.tenant, booking_id=context.booking.pk, rating=5)
+    review.soft_delete(actor=context.tenant)
+    client = APIClient()
+    client.force_authenticate(context.tenant)
+    response = client.post(f"/api/v1/reviews/{review.pk}/restore/")
+    assert response.status_code == 200
+    assert response.data["booking_id"] == str(context.booking.pk)
+    assert response.data["available_actions"] == ["edit", "delete"]
+    review.refresh_from_db()
+    assert review.deleted_at is None
+
+
+def test_review_capabilities_do_not_add_queries_or_public_fields(review_context, django_assert_num_queries):
+    """Serialize related data once and keep private capabilities out of public reviews."""
+    from apps.reviews.serializers import PrivateReviewSerializer, ReviewSerializer
+    context = review_context
+    review = services.create_review(user=context.tenant, booking_id=context.booking.pk, rating=5)
+    request = SimpleNamespace(user=context.tenant)
+    with django_assert_num_queries(1):
+        data = PrivateReviewSerializer(
+            Review.objects.select_related("booking__user", "booking__listing"),
+            many=True, context={"request": request},
+        ).data
+        assert data[0]["available_actions"] == ["edit", "delete"]
+    assert set(ReviewSerializer(review).data) == {"id", "author_name", "rating", "comment", "created_at"}

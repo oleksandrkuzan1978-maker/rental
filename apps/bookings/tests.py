@@ -547,3 +547,35 @@ def test_custom_review_timeout_expires_at_deadline(booking_context, make_booking
         result = expire_booking(booking_id=booking.pk)
     assert result.status == Status.REJECTED
     assert result.decision_reason == DecisionReason.REVIEW_TIMEOUT
+
+
+@pytest.mark.parametrize("list_kind", ["incoming", "deleted"])
+def test_inherited_booking_lists_do_not_apply_swagger_twice(
+    booking_context, make_booking, list_kind,
+):
+    """Return scoped lists repeatedly without decorating an inherited GET twice."""
+    from rest_framework.test import APIClient
+
+    context = booking_context
+    booking = make_booking(status=Status.DRAFT if list_kind == "deleted" else Status.PENDING)
+    if list_kind == "deleted":
+        booking.soft_delete(actor=context.tenant)
+        actor, other = context.tenant, context.owner
+        path = "/api/v1/bookings/mine/deleted/"
+    else:
+        # A tenant's draft must not appear in the owner's incoming list.
+        make_booking(status=Status.DRAFT)
+        actor, other = context.owner, context.tenant
+        path = "/api/v1/bookings/incoming/"
+
+    client = APIClient()
+    client.force_authenticate(actor)
+    for _ in range(2):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert [row["id"] for row in response.data["results"]] == [str(booking.pk)]
+
+    client.force_authenticate(other)
+    response = client.get(path)
+    assert response.status_code == 200
+    assert response.data["results"] == []

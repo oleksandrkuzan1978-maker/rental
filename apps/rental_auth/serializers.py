@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from rest_framework import serializers
+from rest_framework.serializers import as_serializer_error
 from django.contrib.auth.password_validation import validate_password
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
@@ -43,7 +44,7 @@ class UserRegisterSerializer(serializers.ModelSerializer):
         """Normalize the email address and reject addresses already used by an account."""
         email = email.lower()
         if User.all_objects.filter(email__iexact=email).first():
-            raise serializers.ValidationError(EMAIL_TAKEN)
+            raise serializers.ValidationError(EMAIL_TAKEN, code="email_taken")
         return email
 
     def validate(self, attrs: dict[str, str]) -> dict[str, str]:
@@ -58,7 +59,9 @@ class UserRegisterSerializer(serializers.ModelSerializer):
         try:
             validate_password(password, user)
         except DjangoValidationError as error:
-            raise serializers.ValidationError({'password': list(error.messages)})
+            raise serializers.ValidationError({
+                'password': as_serializer_error(error)['non_field_errors'],
+            }) from error
 
         return attrs
 
@@ -71,7 +74,7 @@ class UserRegisterSerializer(serializers.ModelSerializer):
         except IntegrityError as e:
             # Другой запрос мог занять email после проверки.
             if email_exists(validated_data["email"]):
-                raise serializers.ValidationError({'email': EMAIL_TAKEN}) from e
+                raise serializers.ValidationError({'email': EMAIL_TAKEN}, code="email_taken") from e
             raise
     # def create(self, validated_data):
     #     return User.objects.create_user(**validated_data)
@@ -118,7 +121,7 @@ class ChangePasswordSerializer(serializers.Serializer):
         """Require the supplied password to match the user's stored password hash."""
         user = self.context['request'].user
         if not user.check_password(old_password):
-            raise serializers.ValidationError(_('The password is incorrect'))
+            raise serializers.ValidationError(_('The password is incorrect'), code="incorrect_password")
         return old_password
 
     def validate(self, attrs: dict[str, str]) -> dict[str, str]:
@@ -127,7 +130,9 @@ class ChangePasswordSerializer(serializers.Serializer):
         old_password = attrs.get('old_password')
         new_password = attrs.get('new_password')
         if old_password and new_password and new_password == old_password:
-            raise serializers.ValidationError(_('Passwords the same'))
+            raise serializers.ValidationError({
+                'new_password': _('The new password must be different from the current password.'),
+            }, code="password_unchanged")
         return attrs
 
     def save(self, **kwargs: object) -> UserModel:

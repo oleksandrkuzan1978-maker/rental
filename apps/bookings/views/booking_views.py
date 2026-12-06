@@ -139,7 +139,6 @@ class MyBookingListView(ListAPIView):
         return Booking.objects.filter(user=self.request.user).select_related("user", "listing", "reviews")
 
 
-@method_decorator(name="get", decorator=swagger_auto_schema(responses={200: BookingResponseSerializer(many=True)}))
 class IncomingBookingListView(MyBookingListView):
     # Вернуть неудалённые заявки на объявления текущего владельца.
     """List non-draft requests for listings owned by the current user."""
@@ -151,7 +150,6 @@ class IncomingBookingListView(MyBookingListView):
                 .exclude(status=Status.DRAFT).select_related("user", "listing", "reviews"))
 
 
-@method_decorator(name="get", decorator=swagger_auto_schema(responses={200: BookingResponseSerializer(many=True)}))
 class MyDeletedBookingListView(MyBookingListView):
     # Вернуть собственные мягко удалённые бронирования.
     """List the current tenant's soft-deleted booking requests."""

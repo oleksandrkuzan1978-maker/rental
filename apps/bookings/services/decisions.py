@@ -218,8 +218,6 @@ def complete_booking(
         return booking
 
     now = timezone.now()
-
-    now = timezone.now()
     local_now = timezone.localtime(
         now,
         timezone.get_default_timezone(),
@@ -244,10 +242,16 @@ def complete_booking(
     )
 
     booking.status = Status.COMPLETED
+    booking.decision_reason = (
+        DecisionReason.AUTO_COMPLETED
+        if user is None
+        else DecisionReason.OWNER_COMPLETED
+    )
     booking.decided_at = now
 
     booking.save(update_fields=[
         "status",
+        "decision_reason",
         "decided_at",
         "updated_at",
     ])

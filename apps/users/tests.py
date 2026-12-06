@@ -129,3 +129,34 @@ def test_email_taken_in_another_case_is_rejected(profile_client, profile_user):
     assert response.status_code == 400, response.data
     assert "email" in response.data
     assert User.all_objects.filter(pk=profile_user.pk).values().get() == before
+
+def test_email_change_exposes_wrong_password_code(profile_client):
+    """Return a stable code for an incorrect email-change confirmation password."""
+    response = profile_client.post(reverse("change_email"), {
+        "email": "new@example.com", "current_password": "WrongPassword123!",
+    }, format="json")
+    assert response.status_code == 400
+    assert response.data["error_codes"]["current_password"] == ["incorrect_password"]
+
+
+def test_email_change_exposes_taken_email_code(profile_client):
+    """Identify a case-insensitive email conflict without matching English text."""
+    User.objects.create_user(name="Other", email="taken@example.com", password=PASSWORD)
+    response = profile_client.post(reverse("change_email"), {
+        "email": "TAKEN@EXAMPLE.COM", "current_password": PASSWORD,
+    }, format="json")
+    assert response.status_code == 400
+    assert response.data["error_codes"]["email"] == ["email_taken"]
+
+
+def test_changed_email_becomes_the_login_address(profile_client, profile_user):
+    """Accept the new email for login and reject the previous address."""
+    old_email = profile_user.email
+    response = profile_client.post(reverse("change_email"), {
+        "email": "NEW@EXAMPLE.COM", "current_password": PASSWORD,
+    }, format="json")
+    assert response.status_code == 200
+    assert response.data["email"] == "new@example.com"
+    client = APIClient()
+    assert client.post(reverse("login"), {"email": "new@example.com", "password": PASSWORD}, format="json").status_code == 200
+    assert client.post(reverse("login"), {"email": old_email, "password": PASSWORD}, format="json").status_code == 401

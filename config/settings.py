@@ -28,6 +28,16 @@ ALLOWED_HOSTS = env.list(
     default=['127.0.0.1', 'localhost'],)
 
 
+# HTTPS terminates at the trusted local reverse proxy in production.
+# Enable this only when Django is reachable exclusively through that proxy.
+if env.bool("TRUST_PROXY_HTTPS", default=False):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=False)
+SESSION_COOKIE_SECURE = env.bool("SESSION_COOKIE_SECURE", default=not DEBUG)
+CSRF_COOKIE_SECURE = env.bool("CSRF_COOKIE_SECURE", default=not DEBUG)
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=0)
+
 # Application definition
 
 INSTALLED_APPS = [
@@ -203,7 +213,8 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATIC_ROOT = Path(env('STATIC_ROOT', default=str(BASE_DIR / 'staticfiles')))
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
@@ -215,6 +226,25 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+# Activate real delivery explicitly; development keeps its console mailer.
+if env.bool("SMTP_ENABLED", default=False):
+    smtp_use_ssl = env.bool("SMTP_USE_SSL", default=False)
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "OPTIONS": {
+                "host": env("SMTP_HOST"),
+                "port": env.int("SMTP_PORT", default=465 if smtp_use_ssl else 587),
+                "username": env("SMTP_USER", default=""),
+                "password": env("SMTP_PASSWORD", default=""),
+                "use_ssl": smtp_use_ssl,
+                "use_tls": env.bool("SMTP_USE_TLS", default=not smtp_use_ssl),
+                "timeout": 15,
+            },
+        },
+    }
+    DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL")
+
 # DEFAULT_FROM_EMAIL = "Rental <noreply@example.com>"
 
 
