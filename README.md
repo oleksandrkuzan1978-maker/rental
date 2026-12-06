@@ -722,3 +722,12 @@ location /media/ {
 ```
 
 Укажите фактический абсолютный путь и предоставьте Nginx права чтения. Каталог `media` сохраняйте при обновлении кода и резервируйте отдельно от Git. Эта конфигурация делает файлы по известным URL публичными.
+
+## Docker и AWS
+
+Конфигурации Docker: `deploy/docker/`. Скрипты развёртывания AWS: `deploy/aws/`.
+На одном EC2 запускаются три контейнера: MySQL, Django и Nginx; брони обрабатывает cron.
+Порядок запуска и хранения данных: [deploy/docker/DOCKER.md](deploy/docker/DOCKER.md).
+Команды Docker Compose выполняйте из корня `rental` с `--project-directory .`.
+
+Локальный запуск Docker Desktop: [deploy/docker/LOCAL.md](deploy/docker/LOCAL.md).

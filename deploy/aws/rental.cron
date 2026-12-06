@@ -1,0 +1,8 @@
+SHELL=/bin/sh
+PATH=/usr/local/bin:/usr/bin:/bin
+
+# One non-overlapping booking maintenance run per minute.
+* * * * * root (cd /home/ec2-user/rental && /usr/bin/flock -n /run/lock/rental-bookings.lock /usr/bin/docker compose --project-directory . --env-file .env.docker -f deploy/docker/docker-compose.yml exec -T web python manage.py expire_bookings) 2>&1 | /usr/bin/logger -t rental-bookings
+
+# Remove expired JWT records daily in the server's Europe/Berlin timezone.
+15 3 * * * root (cd /home/ec2-user/rental && /usr/bin/flock -n /run/lock/rental-tokens.lock /usr/bin/docker compose --project-directory . --env-file .env.docker -f deploy/docker/docker-compose.yml exec -T web python manage.py flushexpiredtokens) 2>&1 | /usr/bin/logger -t rental-tokens
