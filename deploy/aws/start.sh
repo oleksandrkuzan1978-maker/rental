@@ -4,7 +4,16 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 compose=(docker compose --project-directory "$PWD" --env-file .env.docker -f deploy/docker/docker-compose.yml)
 "${compose[@]}" config --quiet
-"${compose[@]}" build --pull
+case "${1:-}" in
+  "") "${compose[@]}" build --pull ;;
+  --no-build)
+    # Images loaded with docker load must exist before any containers are stopped.
+    while IFS= read -r image; do
+      docker image inspect "$image" >/dev/null
+    done < <("${compose[@]}" config --images)
+    ;;
+  *) echo "Usage: bash deploy/aws/start.sh [--no-build]" >&2; exit 1 ;;
+esac
 # Recreate containers, preserving all bind-mounted database and media directories.
 "${compose[@]}" down --remove-orphans
 "${compose[@]}" up -d --wait db

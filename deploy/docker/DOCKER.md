@@ -216,3 +216,11 @@ X-Forwarded-For/Proto. Не публикуйте 8000 и 3306 наружу.
 Исходники: [остановка EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/how-ec2-instance-stop-start-works.html),
 [состояния и оплата](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-lifecycle.html),
 [условия Free plan](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html).
+
+## Готовые образы из Docker Desktop
+
+Если образы rental-web, rental-nginx и mysql:8.4 перенесены через docker save / docker load,
+на EC2 выполните `bash deploy/aws/start.sh --no-build`. Скрипт проверяет наличие
+образов до остановки контейнеров и не запускает сборку. Архитектура EC2 должна
+совпадать с архитектурой образов, например Linux amd64 на Amazon Linux x86_64.
+SQL-дамп и media/data переносятся отдельно: Docker-образы их не содержат.
