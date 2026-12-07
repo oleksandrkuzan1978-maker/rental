@@ -42,4 +42,4 @@ install -d -o ec2-user -g ec2-user /home/ec2-user/rental /home/ec2-user/rental-f
 docker compose version
 docker buildx version
 echo "Docker is ready. Reconnect SSH before running Docker without sudo."
-echo "Next: copy both projects, configure .env.docker, import your database if needed, then run bash deploy/aws/start.sh."
+echo "Next: copy both projects, configure .env, import your database if needed, then run bash deploy/aws/start.sh."

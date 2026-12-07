@@ -1,4 +1,5 @@
 # Start the existing three-service deployment in Docker Desktop on Windows.
+param([switch]$ConfigOnly)
 $ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 Push-Location $projectRoot
@@ -9,21 +10,24 @@ try {
         throw 'Docker Desktop must be running with Linux containers and accessible from this terminal.'
     }
 
-    if (-not (Test-Path -LiteralPath '.env.docker')) {
-        $pythonPath = Join-Path $projectRoot '.venv\Scripts\python.exe'
-        if (-not (Test-Path -LiteralPath $pythonPath)) { $pythonPath = 'python' }
-        & $pythonPath (Join-Path $PSScriptRoot 'configure_docker.py')
-        if ($LASTEXITCODE -ne 0) { throw 'Could not create .env.docker.' }
+    if (-not (Test-Path -LiteralPath '.env')) {
+        throw 'The .env file is missing from the project root.'
     }
 
     $script:composeArguments = @('compose', '--project-directory', $projectRoot,
-        '--env-file', '.env.docker', '-f', 'deploy/docker/docker-compose.yml')
+        '--env-file', '.env', '-f', 'deploy/docker/docker-compose.yml')
     function Invoke-Compose {
         & docker @script:composeArguments @args
         if ($LASTEXITCODE -ne 0) { throw "Docker Compose failed (exit code $LASTEXITCODE)." }
     }
 
     Invoke-Compose config --quiet
+    if ($ConfigOnly) {
+        Invoke-Compose build web
+        Invoke-Compose up -d --no-deps web
+        Invoke-Compose ps
+        return
+    }
     Invoke-Compose build --pull
     Invoke-Compose down --remove-orphans
     Invoke-Compose up -d --wait db

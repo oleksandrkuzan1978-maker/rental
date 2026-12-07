@@ -11,9 +11,9 @@ services:
     image: mysql:8.4
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: ${DB_NAME:?Create .env.docker first}
-      MYSQL_USER: ${DB_USER:?Set DB_USER}
-      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      MYSQL_DATABASE: ${DOCKER_DB_NAME:-${DB_NAME:?Create .env first}}
+      MYSQL_USER: ${DOCKER_DB_USER:-${DB_USER:?Set DB_USER}}
+      MYSQL_PASSWORD: ${DOCKER_DB_PASSWORD:-${DB_PASSWORD:?Set DB_PASSWORD}}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD}
     volumes:
       - ${RENTAL_STORAGE_ROOT:-.}/mysql:/var/lib/mysql
@@ -32,9 +32,18 @@ services:
       dockerfile: deploy/docker/Dockerfile
     restart: unless-stopped
     init: true
-    env_file: .env.docker
+    env_file: .env
     environment:
-      DJANGO_SETTINGS_MODULE: config.settings_docker
+      DJANGO_SETTINGS_MODULE: config.settings
+      # Optional overrides preserve native and Docker credentials in one .env.
+      SECRET_KEY: ${DOCKER_SECRET_KEY:-${SECRET_KEY:?Set SECRET_KEY}}
+      DB_NAME: ${DOCKER_DB_NAME:-${DB_NAME:?Set DB_NAME}}
+      DB_USER: ${DOCKER_DB_USER:-${DB_USER:?Set DB_USER}}
+      DB_PASSWORD: ${DOCKER_DB_PASSWORD:-${DB_PASSWORD:?Set DB_PASSWORD}}
+      ALLOWED_HOSTS: ${DOCKER_ALLOWED_HOSTS:-${ALLOWED_HOSTS:-localhost,127.0.0.1}}
+      DB_CONN_MAX_AGE: "60"
+      USE_DB_CACHE: "True"
+      NUM_PROXIES: "1"
       MYSQL: "True"
       DB_HOST: db
       DB_PORT: "3306"

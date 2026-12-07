@@ -3,7 +3,6 @@
 .venv
 .env
 .env.*
-!.env.docker.example
 **/__pycache__
 **/*.py[cod]
 .pytest_cache

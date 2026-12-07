@@ -103,8 +103,8 @@ REST_FRAMEWORK = {'EXCEPTION_HANDLER': 'apps.base.api_errors.api_exception_handl
 from datetime import timedelta
 
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=100),
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=100),
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=5),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
     'ROTATE_REFRESH_TOKENS': True, # при refresh генерить новый refresh
     'BLACKLIST_AFTER_ROTATION': True,
     'UPDATE_LAST_LOGIN': True,
@@ -156,6 +156,8 @@ if env.bool('MYSQL', default=False):
             'HOST': env('DB_HOST', default="localhost"),
             'PORT': env('DB_PORT', default="3306"),
             'OPTIONS': {'charset': 'utf8mb4'},
+            'CONN_MAX_AGE': env.int('DB_CONN_MAX_AGE', default=0),
+            'CONN_HEALTH_CHECKS': True,
         },
     }
 else:
@@ -166,6 +168,17 @@ else:
         },
     }
 
+
+# Share throttling across workers when the existing database cache is enabled.
+if env.bool("USE_DB_CACHE", default=False):
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+            "LOCATION": "rental_cache",
+        },
+    }
+
+REST_FRAMEWORK["NUM_PROXIES"] = env.int("NUM_PROXIES", default=None)
 
 AUTH_USER_MODEL = "users.User"
 

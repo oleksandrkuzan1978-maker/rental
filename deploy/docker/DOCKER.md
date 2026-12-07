@@ -28,7 +28,7 @@ Docker-файлы находятся в `deploy/docker`, файлы AWS — в `
 
 ## Где сохраняются данные
 
-По умолчанию `.env.docker` содержит `RENTAL_STORAGE_ROOT=.`:
+По умолчанию `.env` содержит `RENTAL_STORAGE_ROOT=.`:
 
 | Каталог EC2 | Содержимое |
 |---|---|
@@ -68,11 +68,16 @@ Compose, Buildx и cron. После выполнения переподключ�
 
 ```bash
 cd /home/ec2-user/rental
-python3 deploy/docker/configure_docker.py
+# Prepare the server .env with its existing database credentials.
 ```
 
-Генератор создаёт `.env.docker` с новыми случайными секретами и не перезаписывает
-существующий файл. Не отправляйте его в Git. Проверяйте эти параметры:
+Используется один `.env` и `config/settings.py`. Для существующего сервера
+перенесите действующие значения из прежнего файла окружения в `.env`,
+сохранив SECRET_KEY, DB_NAME, DB_USER, DB_PASSWORD, DB_ROOT_PASSWORD,
+RENTAL_STORAGE_ROOT, параметры сайта и почты. Не заменяйте их локальными
+значениями и не создавайте новые секреты. Не отправляйте `.env` в Git.
+Для нового сервера задайте собственные секреты и DB_ROOT_PASSWORD.
+Проверяйте эти параметры:
 
 ```ini
 HTTP_BIND=127.0.0.1
@@ -84,6 +89,31 @@ RENTAL_STORAGE_ROOT=.
 Если файл был создан предыдущей версией конфигурации, приведите HTTP_BIND и
 HTTP_PORT к этим значениям. Не заменяйте уже действующие пароли базы случайными
 значениями: переменные MYSQL_PASSWORD не меняют пароль существующего MySQL.
+
+## Переход существующего сервера только на единые настройки
+
+Сначала сравните существующие файлы окружения и сохраните их резервные копии
+в защищённом месте. Подготовьте серверный .env с действующими значениями.
+Проверьте фактические bind mounts работающих db, web и nginx: пути к mysql,
+media и data должны сохраниться. Не меняйте имя Compose-проекта rental.
+Таблица rental_cache уже должна существовать от прежнего запуска.
+На сервере обычно достаточно обычных DB_NAME, DB_USER, DB_PASSWORD,
+SECRET_KEY и ALLOWED_HOSTS. Не переносите туда локальные DOCKER_*:
+если эти переменные уже есть, Compose использует их вместо обычных значений.
+Все эффективные значения должны соответствовать работающему серверу.
+
+Из корня проекта выполните:
+
+```bash
+bash deploy/aws/start.sh --config-only
+```
+
+Этот режим пересобирает и пересоздаёт только web и обновляет установленный cron.
+Он не запускает MySQL, миграции, импорт, createcachetable, collectstatic или chown.
+Не используйте обычный start.sh для этого перехода: обычный режим по-прежнему
+подготавливает базу и статику при первоначальном развёртывании/обновлении.
+Старый файл окружения удаляйте только после проверки входа, API и изображений.
+Данные приложения и планировщик после запуска продолжают обычную работу.
 
 ## 2. Перенос вашей существующей базы с Windows
 
@@ -119,9 +149,9 @@ scp -i "C:\keys\rental.pem" backups/rental.sql backups/rental-files.tar.gz ec2-u
 ```bash
 cd /home/ec2-user/rental
 tar -xzf backups/rental-files.tar.gz -C .
-docker compose --project-directory . --env-file .env.docker -f deploy/docker/docker-compose.yml up -d --wait db
-docker compose --project-directory . --env-file .env.docker -f deploy/docker/docker-compose.yml cp backups/rental.sql db:/tmp/rental.sql
-docker compose --project-directory . --env-file .env.docker -f deploy/docker/docker-compose.yml exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE" < /tmp/rental.sql'
+docker compose --project-directory . --env-file .env -f deploy/docker/docker-compose.yml up -d --wait db
+docker compose --project-directory . --env-file .env -f deploy/docker/docker-compose.yml cp backups/rental.sql db:/tmp/rental.sql
+docker compose --project-directory . --env-file .env -f deploy/docker/docker-compose.yml exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE" < /tmp/rental.sql'
 bash deploy/aws/start.sh
 ```
 
@@ -182,7 +212,7 @@ ALLOWED_HOSTS и http://IP в CSRF_TRUSTED_ORIGINS, затем перезапу�
 
 ```bash
 cd /home/ec2-user/rental
-docker compose --project-directory . --env-file .env.docker -f deploy/docker/docker-compose.yml up -d --wait
+docker compose --project-directory . --env-file .env -f deploy/docker/docker-compose.yml up -d --wait
 ```
 
 После демонстрации снова Stop instance. Когда сервер больше не нужен, сначала
@@ -195,7 +225,7 @@ docker compose --project-directory . --env-file .env.docker -f deploy/docker/doc
 
 ```bash
 mkdir -p backups
-docker compose --project-directory . --env-file .env.docker -f deploy/docker/docker-compose.yml exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump --single-transaction --quick --no-tablespaces --set-gtid-purged=OFF -u "$MYSQL_USER" "$MYSQL_DATABASE"' > backups/rental-server.sql
+docker compose --project-directory . --env-file .env -f deploy/docker/docker-compose.yml exec -T db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump --single-transaction --quick --no-tablespaces --set-gtid-purged=OFF -u "$MYSQL_USER" "$MYSQL_DATABASE"' > backups/rental-server.sql
 ```
 
 Не полагайтесь только на копию на том же диске: скачайте её и media/data на свой
@@ -203,8 +233,8 @@ docker compose --project-directory . --env-file .env.docker -f deploy/docker/doc
 во время создания копий. Никогда не копируйте файлы работающего MySQL вместо дампа.
 
 ```bash
-docker compose --project-directory . --env-file .env.docker -f deploy/docker/docker-compose.yml ps
-docker compose --project-directory . --env-file .env.docker -f deploy/docker/docker-compose.yml logs --tail=100 web nginx db
+docker compose --project-directory . --env-file .env -f deploy/docker/docker-compose.yml ps
+docker compose --project-directory . --env-file .env -f deploy/docker/docker-compose.yml logs --tail=100 web nginx db
 journalctl -t rental-bookings --since today
 ```
 

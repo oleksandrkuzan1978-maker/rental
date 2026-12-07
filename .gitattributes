@@ -1,4 +1,4 @@
-deploy/*.cron text eol=lf
+*.cron text eol=lf
 *.sh text eol=lf
 Dockerfile text eol=lf
 *.Dockerfile text eol=lf
