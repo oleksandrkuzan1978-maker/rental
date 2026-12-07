@@ -18,7 +18,7 @@ from apps.bookings.utils.variables import MAINTENANCE_BATCH_SIZE
 
 logger = logging.getLogger(__name__)
 
-# Для автоматического запуска команды надо в Планировщике заданий Windows создать задачу.
+# Для автоматического запуска команды надо в Планировщике заданий создать задачу.
 # Для ручного запуска можно командную строку: python manage.py expire_bookings
 
 class Command(BaseCommand):
