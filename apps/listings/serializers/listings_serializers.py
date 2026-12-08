@@ -31,6 +31,7 @@ class ListingListSerializer(serializers.ModelSerializer):
         default=None,
     )
     files = ListingFileSerializer(many=True, read_only=True)
+
     average_rating = serializers.FloatField(
         read_only=True,
         allow_null=True,

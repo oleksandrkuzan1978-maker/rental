@@ -7,13 +7,10 @@ from typing import TYPE_CHECKING
 from rest_framework.generics import RetrieveUpdateAPIView, GenericAPIView
 from rest_framework.request import Request
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
 from apps.users.serializers import ProfileUserSerializer, ChangeEmailSerializer
 
 if TYPE_CHECKING:
     from apps.users.models import User
-
-# Create your views here.
 
 class CurrentUserView(RetrieveUpdateAPIView):
     # Получение профиля текущего пользователя.
