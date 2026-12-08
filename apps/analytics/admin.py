@@ -8,12 +8,12 @@ from django.http import HttpRequest
 
 from django.contrib import admin
 
-from apps.base.admin import SuperuserDeleteAdminMixin
+from apps.base.admin import SuperUserDeleteAdminMixin
 
 from .models import ListingView, SearchHistory
 
 
-class StatisticsAdmin(SuperuserDeleteAdminMixin):
+class StatisticsAdmin(SuperUserDeleteAdminMixin):
     # Разрешить просмотр событий и физическое удаление суперпользователю.
     """Allow inspection and permission-checked permanent deletion of recorded events."""
 
@@ -38,7 +38,10 @@ class ListingViewAdmin(StatisticsAdmin):
 
     list_display = ("id", "listing", "created_at")
     list_select_related = ("listing",)
-    search_fields = ("=listing__id", "listing__title")
+    search_fields = (
+        "=listing__id", "listing__title",
+        "listing__user__name", "=listing__user__id", "listing__user__email",
+    )
 
 
 @admin.register(SearchHistory)
@@ -48,4 +51,4 @@ class SearchHistoryAdmin(StatisticsAdmin):
 
     list_display = ("id", "user", "query", "created_at")
     list_select_related = ("user",)
-    search_fields = ("user__email", "query")
+    search_fields = ("query", "user__name", "=user__id", "user__email")

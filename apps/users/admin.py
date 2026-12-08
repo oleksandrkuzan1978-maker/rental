@@ -57,7 +57,7 @@ class UserAdmin(SoftDeleteAdminMixin, BaseUserAdmin):
     filter_horizontal = ("groups", "user_permissions")
 
     list_display = ("email", "name", 'phone', "is_active", "is_staff", "is_superuser", "created_at", "last_login")
-    search_fields = ("email", "name", 'phone')
+    search_fields = ("name", "email", "=id", "phone")
     list_filter = ("is_active", "is_staff", "is_superuser")
     ordering = ("-created_at",)
     readonly_fields = ("last_login", "created_at", "updated_at", "deleted_at")

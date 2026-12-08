@@ -45,9 +45,6 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampModel, UUIDModel, SoftDe
                                                          | models.Q(is_active=False))
                                               , name="user_deleted_requires_inactive")]
 
-    # def has_role(self, role):
-    #     return self.groups.filter(name=role).exists()
-
     def __str__(self) -> str:
         # Вернуть имя пользователя.
         """Return the user's display name."""

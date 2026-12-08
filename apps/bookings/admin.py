@@ -26,7 +26,11 @@ class BookingAdmin(SoftDeleteAdminMixin):
     )
     list_display_links = None
     list_select_related = ("user", "listing")
-    search_fields = ("=id", "user__email", "listing__title")
+    search_fields = (
+        "=id", "listing__title",
+        "user__name", "=user__id", "user__email",
+        "listing__user__name", "=listing__user__id", "listing__user__email",
+    )
     list_filter = ("start_date", "end_date", "status")
     ordering = ("-created_at", "pk")
     fieldsets = (

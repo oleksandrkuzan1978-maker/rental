@@ -34,7 +34,10 @@ class ListingAdmin(SoftDeleteAdminMixin):
         "title", "user", "city", "price_per_night", "status", "created_at",
     )
     list_select_related = ("user", "city", "city_district")
-    search_fields = ("=id", "title", "description", "street", "house", "plz", "city__name")
+    search_fields = (
+        "=id", "title", "description", "street", "house", "plz", "city__name",
+        "user__name", "=user__id", "user__email",
+    )
     list_filter = ("city__state", "status", "property_type", "created_at")
     autocomplete_fields = ("city", "user")
     ordering = ("-created_at", "pk")
@@ -100,7 +103,10 @@ class ListingFileAdmin(SoftDeleteAdminMixin):
     list_display = ("title", "listing_link", "created_at")
     list_display_links = ("title",)
     list_select_related = ("listing",)
-    search_fields = ("title", "listing__title")
+    search_fields = (
+        "title", "listing__title",
+        "listing__user__name", "=listing__user__id", "listing__user__email",
+    )
     ordering = ("title", "-created_at")
 
     readonly_fields = ("id", "created_at", "updated_at")

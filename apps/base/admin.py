@@ -19,7 +19,7 @@ from .managers import DeleteQuerySet
 from .models import ProtectedDeleteModel
 
 
-class SuperuserDeleteAdminMixin(admin.ModelAdmin):
+class SuperUserDeleteAdminMixin(admin.ModelAdmin):
     # Разрешить физическое удаление только суперпользователю.
     """Require a superuser for permanent deletion through Django admin."""
 
@@ -67,7 +67,7 @@ class DeletionStateFilter(admin.SimpleListFilter):
         return queryset
 
 
-class SoftDeleteAdminMixin(SuperuserDeleteAdminMixin):
+class SoftDeleteAdminMixin(SuperUserDeleteAdminMixin):
     # Добавить мягкое удаление и восстановление для суперпользователя.
     """Expose soft deletion and restoration actions with shared permission checks."""
 

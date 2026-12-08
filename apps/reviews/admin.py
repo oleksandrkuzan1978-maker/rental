@@ -27,7 +27,12 @@ class ReviewAdmin(SoftDeleteAdminMixin):
     list_display = ("listing_link", "author_link", "rating", "created_at")
     list_display_links = ("rating",)
     list_select_related = ("booking__user", "booking__listing")
-    search_fields = ("booking__user__email", "booking__listing__title", "=rating")
+    search_fields = (
+        "booking__user__name", "=booking__user__id", "booking__user__email",
+        "booking__listing__title",
+        "booking__listing__user__name", "=booking__listing__user__id",
+        "booking__listing__user__email", "=rating",
+    )
     list_filter = ("rating", "booking__status")
     ordering = ("-created_at", "pk")
     readonly_fields = ("listing_link", "author_link", "booking_link")

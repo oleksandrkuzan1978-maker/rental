@@ -90,8 +90,8 @@ REST_FRAMEWORK = {'EXCEPTION_HANDLER': 'apps.base.api_errors.api_exception_handl
                      'rest_framework.throttling.UserRateThrottle'
                  ],
             'DEFAULT_THROTTLE_RATES': {
-                    'anon': '20/m',
-                    'user': '20/m',
+                    'anon': '60/m',
+                    'user': '120/m',
 
                     'auth': '10/m', # юзер может совершить не более 10 попыток залогинится в минуту
 
