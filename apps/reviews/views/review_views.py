@@ -3,10 +3,10 @@
 
 from __future__ import annotations
 
-
 from django.db.models import Q, QuerySet
 from django.shortcuts import get_object_or_404
 
+from rest_framework.settings import api_settings
 from rest_framework.generics import (
     CreateAPIView,
     ListAPIView,
@@ -25,7 +25,7 @@ from ..serializers import (
     ReviewSerializer,
     ReviewUpdateSerializer,
 )
-
+from ..filters import PublicReviewFilter, IncomingReviewFilter
 
 class ListingReviewListView(ListAPIView):
     # Вернуть публичные отзывы доступного объявления.
@@ -33,7 +33,11 @@ class ListingReviewListView(ListAPIView):
 
     serializer_class = ReviewSerializer
     permission_classes = [AllowAny]
-    filter_backends = []
+
+    filterset_class = PublicReviewFilter
+    search_fields = ("comment",)
+    ordering_fields = ("created_at", "rating")
+    ordering = ("-created_at", "pk")
 
     def get_queryset(self) -> QuerySet[Review]:
         # Проверить доступность объявления и получить его отзывы.
@@ -50,7 +54,6 @@ class ListingReviewListView(ListAPIView):
             Review.objects
             .filter(booking__listing_id=listing.pk)
             .select_related("booking__user", "booking__listing")
-            .order_by("-created_at", "pk")
         )
 
 
@@ -73,6 +76,12 @@ class MyReviewListView(ListAPIView):
 
 class IncomingReviewListView(MyReviewListView):
     """List undeleted reviews of listings owned by the authenticated user."""
+    filter_backends = api_settings.DEFAULT_FILTER_BACKENDS
+
+    filterset_class = IncomingReviewFilter
+    search_fields = ("comment", "booking__listing__title")
+    ordering_fields = ("created_at", "rating")
+    ordering = ("-created_at", "pk")
 
     def get_queryset(self) -> QuerySet[Review]:
         """Include private listings but exclude other owners' reviews."""
@@ -80,8 +89,7 @@ class IncomingReviewListView(MyReviewListView):
         if not user.is_authenticated:
             return Review.objects.none()
         return (Review.objects.filter(booking__listing__user=user)
-                .select_related("booking__user", "booking__listing")
-                .order_by("-created_at", "pk"))
+                .select_related("booking__user", "booking__listing"))
 
 
 class ReviewDetailView(RetrieveAPIView):

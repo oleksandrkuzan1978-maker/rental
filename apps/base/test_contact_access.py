@@ -1,9 +1,11 @@
 """Verify contact disclosure for listing and booking participants."""
 
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
 from django.contrib.auth.models import AnonymousUser
+from django.utils import timezone
 
 from apps.bookings.models import Booking
 from apps.bookings.serializers import BookingSerializer
@@ -13,14 +15,25 @@ from apps.listings.serializers.listings_serializers import ListingSerializer
 from apps.users.models import User
 
 
-@pytest.mark.parametrize("status", Status.values)
+@pytest.mark.parametrize(
+    ("status", "days_from_check_in"),
+    [
+        *[pytest.param(status, 0, id=status) for status in Status.values],
+        pytest.param(Status.CONFIRMED, -1, id="confirmed-before-check-in"),
+        pytest.param(Status.CONFIRMED, 1, id="confirmed-after-check-in"),
+    ],
+)
 @pytest.mark.parametrize("viewer", ["owner", "tenant", "other", "anonymous"])
-def test_contacts_require_confirmed_participation(booking_context, make_booking, status, viewer):
-    """Only owners of contacts and confirmed counterparties receive values."""
+def test_contacts_require_confirmed_participation(
+    booking_context, make_booking, status, days_from_check_in, viewer, monkeypatch,
+):
+    """Allow counterparties to see contacts from check-in while confirmed."""
     context = booking_context
     booking = make_booking()
     Booking.all_objects.filter(pk=booking.pk).update(status=status)
     booking.refresh_from_db()
+    today = booking.start_date + timedelta(days=days_from_check_in)
+    monkeypatch.setattr(timezone, "localdate", lambda: today)
     context.owner.phone = "+493012345678"
     context.tenant.phone = "+493087654321"
     context.owner.save(update_fields=["phone"])
@@ -36,8 +49,9 @@ def test_contacts_require_confirmed_participation(booking_context, make_booking,
 
     listing_data = ListingSerializer(context.listing, context=serializer_context).data
     booking_data = BookingSerializer(booking, context=serializer_context).data
-    listing_allowed = viewer == "owner" or (viewer == "tenant" and status == Status.CONFIRMED)
-    booking_allowed = viewer == "tenant" or (viewer == "owner" and status == Status.CONFIRMED)
+    counterpart_allowed = status == Status.CONFIRMED and days_from_check_in >= 0
+    listing_allowed = viewer == "owner" or (viewer == "tenant" and counterpart_allowed)
+    booking_allowed = viewer == "tenant" or (viewer == "owner" and counterpart_allowed)
     assert listing_data["contact_email"] == (context.owner.email if listing_allowed else "")
     assert listing_data["contact_phone"] == (context.owner.phone if listing_allowed else "")
     assert booking_data["contact_email"] == (context.tenant.email if booking_allowed else "")
@@ -56,7 +70,6 @@ def test_visibility_flags_and_deleted_booking(booking_context, make_booking):
     request.user = context.owner
     assert BookingSerializer(booking, context={"request": request}).data["contact_email"] == ""
 
-    from django.utils import timezone
     Booking.all_objects.filter(pk=booking.pk).update(deleted_at=timezone.now())
     context.listing.show_email = True
     request.user = context.tenant

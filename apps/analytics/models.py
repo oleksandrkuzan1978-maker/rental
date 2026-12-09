@@ -8,7 +8,6 @@ from django.conf import settings
 from apps.listings.models import Listing
 from apps.base.managers import DeleteQuerySet
 from apps.base.models import UUIDModel, ProtectedDeleteModel
-# Create your models here.
 
 class ListingView(UUIDModel, ProtectedDeleteModel):
     # Одно открытие страницы объявления.
@@ -62,31 +61,3 @@ class SearchHistory(UUIDModel, ProtectedDeleteModel):
         ordering = ['-created_at']
         verbose_name = _('Search history entry')
         verbose_name_plural = _('Search history')
-
-        # Когда сохранять запрос
-        # В обработчике поиска записывать фразу после проверки ввода, при отправке нового поиска.
-        # В форме или сериализаторе ограничить длину 255 символами и убрать пробелы по краям.
-        # Пустой ввод можно использовать для показа всех объявлений, не создавая запись в истории.
-
-        # В обработчике отправки нового поиска, после валидации формы.
-        # query = form.cleaned_data["query"]
-        #
-        # if query:
-        #     SearchHistory.objects.create(
-        #         query=query,
-        #         user=request.user if request.user.is_authenticated else None,
-        #     )
-
-        # Как получить популярные запросы за период
-        # from django.db.models import Count
-        #
-        # popular_queries = (
-        #     SearchHistory.objects
-        #     .filter(created_at__gte=period_start, created_at__lt=period_end)
-        #     .values("query")
-        #     .annotate(search_count=Count("pk"))
-        #     .order_by("-search_count", "query")[:10]
-        # )
-
-        # .values("query") группирует записи по фразе, а Count("pk") считает все строки в каждой группе.
-        # Для примера результат будет Wohnung Berlin — 2, Haus Dortmund — 1.
