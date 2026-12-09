@@ -6,13 +6,14 @@ from django.db.models import Count, Prefetch, Q, Avg, QuerySet
 from django.utils.decorators import method_decorator
 from drf_yasg import openapi
 from drf_yasg.utils import swagger_auto_schema
-from uuid import uuid4
 from django.core.cache import cache
+from django.utils.crypto import salted_hmac
 
 from rest_framework.generics import ListAPIView, RetrieveAPIView
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.throttling import BaseThrottle
 
 from ..filters import ListingFilter
 from ..models import Listing, ListingFile
@@ -20,8 +21,7 @@ from ..serializers import ListingListSerializer, ListingSerializer
 from ..utils.choices import ListingStatus
 from apps.analytics.models import ListingView, SearchHistory
 from apps.analytics.serializers import SearchQuerySerializer
-from apps.analytics.variables import (LISTING_VIEW_INTERVAL, VISITOR_COOKIE_AGE,)
-
+from apps.listings.utils.variables import LISTING_VIEW_INTERVAL
 
 @method_decorator(name="get", decorator=swagger_auto_schema(manual_parameters=[
     openapi.Parameter("include_stats", openapi.IN_QUERY, type=openapi.TYPE_BOOLEAN,
@@ -113,35 +113,16 @@ class ListingListView(ListAPIView):
         return queryset
 
 
-# get_view_visitor определяет посетителя и при необходимости устанавливает cookie;
+# get_view_visitor определяет посетителя;
 # используется далее в ListingDetailView.retrieve
-def get_view_visitor(request: Request, response: Response) -> str:
-    # Вернуть идентификатор аккаунта или анонимного браузера.
-    """Identify the account or anonymous browser and set a signed cookie when needed."""
+def get_view_visitor(request: Request) -> str:
+    """Identify an authenticated account or an anonymous client by hashed IP."""
     if request.user.is_authenticated:
         return f"user:{request.user.pk}"
 
-    browser_id = request.get_signed_cookie(
-        "visitor_id",
-        default=None,
-        salt="listing-views",
-        max_age=VISITOR_COOKIE_AGE,
-    )
-
-    if browser_id is None:
-        browser_id = uuid4().hex
-        response.set_signed_cookie(
-            "visitor_id",
-            browser_id,
-            salt="listing-views",
-            max_age=VISITOR_COOKIE_AGE,
-            httponly=True,
-            secure=request.is_secure(),
-            samesite="Lax",
-        )
-
-    return f"browser:{browser_id}"
-
+    ip = BaseThrottle().get_ident(request) # определяем сетевой идентификатор клиента на основании IP-адреса
+                                            # с учётом настроек прокси-серверов
+    return f"ip:{salted_hmac('listing-views', ip).hexdigest()}" # создаем криптографический HMAC IP-адреса
 
 class ListingDetailView(RetrieveAPIView):
     # Вернуть подробную информацию о публичном объявлении.
@@ -167,7 +148,7 @@ class ListingDetailView(RetrieveAPIView):
         response = Response(self.get_serializer(listing).data)
 
         if request.method == "GET" and listing.user_id != request.user.pk:
-            visitor = get_view_visitor(request, response)
+            visitor = get_view_visitor(request)
             key = f"listing-view:{listing.pk}:{visitor}"
 
             if cache.add(key, True, timeout=LISTING_VIEW_INTERVAL):

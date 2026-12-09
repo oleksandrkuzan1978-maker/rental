@@ -178,7 +178,7 @@ if env.bool("USE_DB_CACHE", default=False):
         },
     }
 
-REST_FRAMEWORK["NUM_PROXIES"] = env.int("NUM_PROXIES", default=None)
+REST_FRAMEWORK["NUM_PROXIES"] = env.int("NUM_PROXIES", default=0)
 
 AUTH_USER_MODEL = "users.User"
 

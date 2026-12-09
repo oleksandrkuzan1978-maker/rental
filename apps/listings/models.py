@@ -110,12 +110,6 @@ class CityDistrict(models.Model):
 
         db_table = 'city_districts'
         ordering = ["name", "pk"]
-        # constraints = [
-        #     models.UniqueConstraint(
-        #         fields=["city", "code"],
-        #         name="city_district_unique_code",
-        #     ),
-        # ]
 
     def __str__(self) -> str:
         # Вернуть название района и его города.

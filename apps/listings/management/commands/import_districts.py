@@ -10,7 +10,6 @@ from typing import Any
 
 from django.core.management.base import CommandParser
 
-
 import csv
 from io import TextIOWrapper
 from pathlib import PurePosixPath
@@ -36,7 +35,6 @@ class Command(BaseCommand):
     @transaction.atomic
     def handle(self, *args: str, **options: Any) -> None:
         # Прочитать GN250.CSV из архива и импортировать районы в транзакции.
-        #
         # Вывести число обработанных записей и сообщить о строках без города.
         """Read GN250.CSV from the archive and import matching districts atomically."""
         cities = dict(City.objects.values_list("ags", "pk"))
@@ -138,10 +136,3 @@ class Command(BaseCommand):
 
         return created, found, unmatched
 
-
-#Запустить импорт
-# Из корня проекта выполните:
-#.\.venv\Scripts\python.exe manage.py makemigrations
-# .\.venv\Scripts\python.exe manage.py migrate
-# .\.venv\Scripts\python.exe manage.py import_cities --file "data\germany\AuszugGV3QAktuell - Copy.xlsx"
-# .\.venv\Scripts\python.exe manage.py import_districts --file "data\germany\gn250.utm32s.csv.zip"

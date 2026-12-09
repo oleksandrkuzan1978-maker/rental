@@ -48,7 +48,6 @@ def rejection_reason(listing: Listing, booking: Booking) -> str:
 
 def stay_rejection_reason(listing: Listing, booking: Booking) -> str:
     # Проверить условия проживания у уже проверенного доступного объявления.
-    #
     # Вызывать внутри транзакции после блокировки объявления.
     """Check capacity, pets, and overlaps for an already available listing.
 
