@@ -17,6 +17,14 @@ class RentalPageNumberPagination(PageNumberPagination):
     page_size_query_param = 'page_size'
     max_page_size = 20
 
+    def get_paginated_response_schema(self, schema):
+        """Document every field returned by this pagination class."""
+        response = super().get_paginated_response_schema(schema)
+        for name in ("page", "page_size", "total_pages"):
+            response["properties"][name] = {"type": "integer"}
+            response["required"].append(name)
+        return response
+
     def get_paginated_response(self, data: list[Any]) -> Response:
         # Вернуть данные страницы, её номер, размеры и ссылки.
         """Return the page data, record count, page numbers, and navigation links."""

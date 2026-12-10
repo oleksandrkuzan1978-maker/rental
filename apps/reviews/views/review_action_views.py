@@ -5,6 +5,8 @@ from __future__ import annotations
 
 
 
+from django.utils.decorators import method_decorator
+from drf_yasg.utils import no_body, swagger_auto_schema
 from django.db.models import QuerySet
 
 from rest_framework.generics import DestroyAPIView, GenericAPIView, ListAPIView
@@ -35,6 +37,7 @@ class ReviewDeleteView(SoftDeleteMixin, DestroyAPIView):
         return Review.objects.filter(booking__user=self.request.user)
 
 
+@method_decorator(name="post", decorator=swagger_auto_schema(request_body=no_body, responses={200: PrivateReviewSerializer}))
 class ReviewRestoreView(RestoreMixin, GenericAPIView):
     # Восстановить собственный мягко удалённый отзыв.
     """Restore the current user's deleted review through the shared restoration service."""

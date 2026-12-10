@@ -5,6 +5,9 @@ from __future__ import annotations
 
 from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
+from rest_framework.parsers import FormParser, MultiPartParser
+from django.utils.decorators import method_decorator
+from drf_yasg.utils import no_body, swagger_auto_schema
 from rest_framework.generics import CreateAPIView, DestroyAPIView, GenericAPIView, ListAPIView
 
 from apps.base.views import RestoreMixin, SoftDeleteMixin
@@ -18,6 +21,7 @@ class ListingFileCreateView(CreateAPIView):
     """Upload an attachment through the ownership-checked serializer."""
 
     serializer_class = ListingFileCreateSerializer
+    parser_classes = (MultiPartParser, FormParser)
 
 
 class ListingFileDeleteView(SoftDeleteMixin, DestroyAPIView):
@@ -41,6 +45,7 @@ class ListingFileDeleteView(SoftDeleteMixin, DestroyAPIView):
         )
 
 
+@method_decorator(name="post", decorator=swagger_auto_schema(request_body=no_body, responses={200: ListingFileSerializer}))
 class ListingFileRestoreView(RestoreMixin, GenericAPIView):
     # Восстановить вложение собственного объявления.
     """Restore an attachment of a listing owned by the current user."""

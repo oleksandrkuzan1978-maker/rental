@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from django.utils.decorators import method_decorator
-from drf_yasg.utils import swagger_auto_schema
-from .serializers import RegistrationResponseSerializer
+from drf_yasg.utils import no_body, swagger_auto_schema
+from .serializers import RegistrationResponseSerializer, TokenPairResponseSerializer
 from rest_framework import generics, status
 from rest_framework.request import Request
 from rest_framework.permissions import AllowAny
@@ -21,7 +21,9 @@ from .tokens import get_tokens_for_user, blacklist_all_tokens
 # Create your views here.
 
 
-LogoutView = TokenBlacklistView
+@method_decorator(name="post", decorator=swagger_auto_schema(responses={200: "Refresh token revoked."}))
+class LogoutView(TokenBlacklistView):
+    """Blacklist the supplied refresh token and return HTTP 200."""
 
 
 class AuthThrottleMixin:
@@ -31,6 +33,7 @@ class AuthThrottleMixin:
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "auth"
 
+@method_decorator(name="post", decorator=swagger_auto_schema(responses={200: TokenPairResponseSerializer}))
 class RefreshView(AuthThrottleMixin, TokenRefreshView):
     # Обновление JWT с проверкой доступности аккаунта.
     """Refresh JWTs while checking that the account remains available."""
@@ -38,6 +41,7 @@ class RefreshView(AuthThrottleMixin, TokenRefreshView):
     serializer_class = RefreshSerializer
 
 
+@method_decorator(name="post", decorator=swagger_auto_schema(request_body=no_body, responses={204: "Refresh tokens revoked."}))
 class LogoutAllView(APIView):
     # Представление для отзыва refresh-токенов текущего пользователя.
     """Revoke the current user's recorded refresh tokens."""
@@ -49,6 +53,7 @@ class LogoutAllView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+@method_decorator(name="post", decorator=swagger_auto_schema(responses={200: TokenPairResponseSerializer}))
 class LoginView(AuthThrottleMixin, TokenObtainPairView):
     # Выдача JWT по email и паролю.
     """Issue JWTs after validating an email address and password."""
@@ -77,6 +82,7 @@ class RegisterView(AuthThrottleMixin, generics.CreateAPIView):
                         , status=status.HTTP_201_CREATED)
 
 
+@method_decorator(name="patch", decorator=swagger_auto_schema(request_body=ChangePasswordSerializer, responses={200: TokenPairResponseSerializer}))
 class ChangePasswordView(APIView):
     # Представление для смены пароля текущего пользователя.
     """Change the current user's password and replace their refresh tokens."""

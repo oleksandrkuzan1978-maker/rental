@@ -129,7 +129,8 @@ class MyBookingListView(ListAPIView):
     """List the current tenant's undeleted booking requests."""
 
     serializer_class = BookingSerializer
-    filterset_fields = ("status",)
+    filterset_fields = ("status", "listing")
+    search_fields = ("description", "listing__title",)
     ordering_fields = ("created_at", "start_date", "end_date")
     ordering = ("-created_at", "pk")
 

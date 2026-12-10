@@ -112,6 +112,11 @@ SIMPLE_JWT = {
 }
 
 SWAGGER_SETTINGS = {
+    "DEFAULT_AUTO_SCHEMA_CLASS": "apps.base.swagger.RentalAutoSchema",
+    "DEFAULT_FILTER_INSPECTORS": [
+        "apps.base.swagger.RentalFilterInspector",
+        "drf_yasg.inspectors.CoreAPICompatInspector",
+    ],
     "USE_SESSION_AUTH": False,
     "SECURITY_DEFINITIONS": {
         "Bearer": {

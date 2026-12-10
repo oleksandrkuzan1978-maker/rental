@@ -171,3 +171,10 @@ class RegistrationResponseSerializer(serializers.Serializer):
     user = UserSerializer(read_only=True)
     access = serializers.CharField(read_only=True)
     refresh = serializers.CharField(read_only=True)
+
+
+class TokenPairResponseSerializer(serializers.Serializer):
+    """Describe the access and refresh tokens returned by authentication."""
+
+    access = serializers.CharField(read_only=True)
+    refresh = serializers.CharField(read_only=True)
