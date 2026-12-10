@@ -10,9 +10,13 @@ from django.http import HttpRequest
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import BaseUserCreationForm, UserChangeForm
+from django.db import transaction
+from django.db.models import QuerySet
 
 from .models import User
 from apps.base.admin import SoftDeleteAdminMixin
+from apps.base.services.access import require_superuser
+from apps.rental_auth.tokens import blacklist_all_tokens
 
 
 class UserAddForm(BaseUserCreationForm):
@@ -55,6 +59,7 @@ class UserAdmin(SoftDeleteAdminMixin, BaseUserAdmin):
     add_form = UserAddForm
     form = UserEditForm
     filter_horizontal = ("groups", "user_permissions")
+    actions = (*SoftDeleteAdminMixin.actions, "revoke_refresh_tokens")
 
     list_display = ("email", "name", 'phone', "is_active", "is_staff", "is_superuser", "created_at", "last_login")
     search_fields = ("name", "email", "=id", "phone")
@@ -100,6 +105,23 @@ class UserAdmin(SoftDeleteAdminMixin, BaseUserAdmin):
         }),
     )
 
+
+    @admin.action(
+        description="Revoke all refresh tokens for selected users",
+        permissions=["change"],
+    )
+    def revoke_refresh_tokens(self, request: HttpRequest, queryset: QuerySet[User]) -> None:
+        """Blacklist the selected accounts' refresh tokens and record the action."""
+        require_superuser(request.user)
+
+        count = 0
+        for user in queryset.iterator():
+            with transaction.atomic():
+                blacklist_all_tokens(user)
+                self.log_change(request, user, "Revoked all refresh tokens.")
+            count += 1
+
+        self.message_user(request, f"Accounts processed for refresh token revocation: {count}.")
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         # Разрешить создание аккаунтов суперпользователям.

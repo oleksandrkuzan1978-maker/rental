@@ -168,6 +168,7 @@ class CityAdmin(admin.ModelAdmin):
     # Настройки поиска городов и фильтрации по федеральной земле.
     """Configure municipality search and federal-state filtering in Django admin."""
 
+    list_per_page = 10
     list_display = ("id", "name", 'ags', 'state')
     list_select_related = ("state",)
     search_fields = ("name", 'state__name')

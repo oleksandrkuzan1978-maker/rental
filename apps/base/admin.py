@@ -23,6 +23,8 @@ class SuperUserDeleteAdminMixin(admin.ModelAdmin):
     # Разрешить физическое удаление только суперпользователю.
     """Require a superuser for permanent deletion through Django admin."""
 
+    list_per_page = 10
+
     def has_delete_permission(self, request: HttpRequest, obj: Model | None = None) -> bool:
         # Проверить право на удаление объекта.
         """Allow deletion only for an active superuser."""

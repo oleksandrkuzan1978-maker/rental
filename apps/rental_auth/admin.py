@@ -20,6 +20,7 @@ admin.site.unregister(BlacklistedToken)
 class SearchableOutstandingTokenAdmin(OutstandingTokenAdmin):
     """Search issued tokens by user details or token identifier."""
 
+    list_per_page = 10
     search_fields = ("user__name", "=user__id", "user__email", "jti")
 
 
@@ -27,6 +28,7 @@ class SearchableOutstandingTokenAdmin(OutstandingTokenAdmin):
 class SearchableBlacklistedTokenAdmin(BlacklistedTokenAdmin):
     """Search revoked tokens by user details or token identifier."""
 
+    list_per_page = 10
     search_fields = (
         "token__user__name", "=token__user__id", "token__user__email", "token__jti",
     )

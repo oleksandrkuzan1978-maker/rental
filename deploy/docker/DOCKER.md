@@ -220,8 +220,54 @@ docker compose --project-directory . --env-file .env -f deploy/docker/docker-com
 
 ## Обновление и диагностика
 
-После изменения кода обновите исходники и выполните `bash deploy/aws/start.sh`.
-Перед миграциями сохраняйте дамп. На EC2 его можно получить без вывода пароля:
+### Обновление только бэкенда
+
+Для изменений Swagger, админки или API без миграций и изменений статики
+достаточно обновить сервис `web`. Если на EC2 нет Git, создайте архив
+из проверенного локального коммита. Для обновления Swagger и админки нужны
+`apps`, `config` и `pagination.py`. Проверьте, что новые файлы, включая
+`apps/base/swagger.py`, вошли в выбранный коммит.
+
+В PowerShell из корня локального `rental`:
+
+```powershell
+$archive = Join-Path $env:TEMP 'rental-backend.tar'
+git archive --format=tar --output=$archive HEAD apps config pagination.py
+if ($LASTEXITCODE -eq 0) {
+    scp -i 'C:\keys\rental.pem' $archive 'ec2-user@PUBLIC_IP:~/'
+}
+```
+
+Подставьте путь к своему SSH-ключу и адрес EC2. Этот архив подходит,
+если остальные файлы серверного проекта соответствуют базовой версии
+обновления. Сохраните серверный `.env` и каталоги данных.
+
+На EC2 в Bash:
+
+```bash
+cd /home/ec2-user/rental
+compose=(docker compose --project-directory . --env-file .env -f deploy/docker/docker-compose.yml)
+tar -czf "$HOME/rental-backend-before-$(date +%Y%m%d-%H%M%S).tar.gz" apps config pagination.py &&
+tar -xf "$HOME/rental-backend.tar" &&
+"${compose[@]}" config --quiet &&
+"${compose[@]}" build web &&
+"${compose[@]}" run --rm --no-deps web python manage.py check &&
+"${compose[@]}" run --rm --no-deps web python manage.py migrate --check &&
+"${compose[@]}" up -d --no-deps --wait web &&
+"${compose[@]}" exec -T nginx nginx -s reload
+```
+
+Проверьте открытие `/swagger/` и `/admin/` через обычный адрес сайта.
+В Swagger у списка заявок должны быть параметры `listing` и `search`.
+Убедитесь, что после переключения `web` появилась свежая запись об успешном
+запуске `rental-bookings` в журнале. Пересоздание `web` может вызвать
+краткий перерыв. Расписание cron сохраняется.
+
+### Обновление с миграциями
+
+Для выпуска, который меняет схему базы или требует подготовки статики,
+используйте `bash deploy/aws/start.sh` после обновления исходников.
+Перед миграциями сохраните дамп. На EC2 его можно получить без вывода пароля:
 
 ```bash
 mkdir -p backups
